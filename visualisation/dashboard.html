@@ -11,6 +11,9 @@
       --line: #333;
       --text: #fff;
       --muted: #fff;
+      --accent: #51c7d1;
+      --warm: #e9b66b;
+      --safe: #8fd19e;
     }
     * { box-sizing: border-box; }
     body {
@@ -23,7 +26,7 @@
     header { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
     h1 { margin: 0; font-size: 24px; }
     .subtitle { color: var(--muted); margin-top: 4px; }
-    .badge { color: var(--text); font-weight: 700; }
+    .badge { color: var(--accent); font-weight: 700; }
     .toolbar, .panel, .metric { background: #000; border: 1px solid var(--line); border-radius: 4px; }
     .toolbar {
       margin: 14px 0; padding: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -32,8 +35,8 @@
       background: #000; border: 1px solid #666; color: var(--text);
       border-radius: 3px; padding: 6px 10px; font: inherit; cursor: pointer;
     }
-    button:hover, select:hover { border-color: #fff; }
-    #scrubber { flex: 1 1 320px; accent-color: #fff; }
+    button:hover, select:hover { border-color: var(--accent); }
+    #scrubber { flex: 1 1 320px; accent-color: var(--accent); }
     #clock { min-width: 112px; color: var(--text); font-variant-numeric: tabular-nums; }
     .upper { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); gap: 10px; }
     .panel { padding: 10px; min-width: 0; }
@@ -47,9 +50,21 @@
     .metric .unit { color: var(--muted); font-size: 11px; margin-left: 4px; }
     .metric .truth { color: var(--muted); font-size: 10px; margin-top: 2px; }
     .summary { margin-top: 8px; padding: 8px 0 0; border-top: 1px solid var(--line); }
-    .summary strong { color: var(--text); }
+    .summary .safe { color: var(--safe); }
+    .summary .unsafe { color: var(--warm); }
     .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
     .chart { height: 260px; width: 100%; }
+    .comparison { margin-top: 10px; }
+    .comparison-note { margin: 0 0 8px; font-size: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    th { font-weight: 500; }
+    th:first-child, td:first-child { text-align: left; }
+    tbody tr.current { background: #102326; }
+    tbody tr.current td:first-child { color: var(--accent); font-weight: 700; }
+    td.safe-status { color: var(--safe); }
+    td.unsafe-status { color: var(--warm); }
     #plot-warning { color: var(--text); display: none; padding: 12px; }
     footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
     footer a { color: var(--text); }
@@ -65,7 +80,7 @@
 <main>
   <header>
     <div>
-      <h1>SELENE / FLIGHT REPLAY</h1>
+      <h1>SELENE <span style="color:var(--accent)">/</span> FLIGHT REPLAY</h1>
       <div class="subtitle">EKF estimate vs. plant truth</div>
     </div>
     <div class="badge" id="controller-badge">CONTROLLER</div>
@@ -83,6 +98,17 @@
     </select>
     <input id="scrubber" type="range" min="0" max="0" value="0" aria-label="Simulation time">
     <span id="clock">T+0.00 s</span>
+  </section>
+
+  <section class="panel comparison" id="controller-comparison">
+    <h2>NOMINAL CONTROLLER COMPARISON</h2>
+    <p class="comparison-note">PID, LQR, and MPC use the same initial state, sensor settings, and seed. The flight controller is highlighted when listed.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Controller</th><th>Outcome</th><th>Range error (m)</th><th>Vertical impact (m/s)</th><th>Horizontal impact (m/s)</th><th>Fuel (kg)</th></tr></thead>
+        <tbody id="comparison-body"></tbody>
+      </table>
+    </div>
   </section>
 
   <section class="upper">
@@ -183,7 +209,7 @@
       ctx.lineTo(0, 22 + 22 * plume);
       ctx.lineTo(5, 13);
       ctx.closePath();
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + 0.5 * plume})`;
+      ctx.fillStyle = `rgba(233, 182, 107, ${0.35 + 0.5 * plume})`;
       ctx.fill();
     }
     ctx.beginPath();
@@ -222,7 +248,7 @@
     ctx.strokeStyle = "#333";
     ctx.lineWidth = 1;
     ctx.fillStyle = "#fff";
-    ctx.font = "11px system-ui";
+    ctx.font = '11px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif';
     for (let tick = 0; tick <= 4; tick += 1) {
       const altitude = maxAltitude * tick / 4;
       const y = point(0, altitude, width, height, margin).y;
@@ -234,8 +260,8 @@
     ctx.beginPath(); ctx.moveTo(margin, ground); ctx.lineTo(width - margin, ground); ctx.stroke();
 
     const target = point(flight.target_x, 0, width, height, margin);
-    ctx.strokeStyle = "#fff";
-    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#e9b66b";
+    ctx.fillStyle = "#e9b66b";
     ctx.beginPath(); ctx.arc(target.x, ground - 5, 5, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.moveTo(target.x, ground - 16); ctx.lineTo(target.x, ground - 34); ctx.stroke();
     ctx.fillText("TARGET", target.x + 8, ground - 21);
@@ -245,7 +271,7 @@
       const p = point(state[0], state[1], width, height, margin);
       if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
     });
-    ctx.strokeStyle = "rgba(255,255,255,.65)";
+    ctx.strokeStyle = "rgba(81,199,209,.75)";
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = "#fff";
@@ -357,6 +383,12 @@
   }
 
   function initializePlots() {
+    document.getElementById("landing-summary").innerHTML =
+      `<strong class="${flight.metrics.safe ? "safe" : "unsafe"}">${flight.metrics.safe ? "SAFE TOUCHDOWN" : "OUTSIDE SAFE LIMITS"}</strong><br>` +
+      `Landing error ${format(flight.metrics.landing_error_m)} m · ` +
+      `vertical impact ${format(flight.metrics.touchdown_vertical_speed_mps)} m/s · ` +
+      `propellant ${format(flight.metrics.fuel_used_kg)} kg`;
+    renderComparison();
     if (!window.Plotly) {
       document.getElementById("plot-warning").style.display = "block";
       document.querySelector(".charts").style.display = "none";
@@ -365,8 +397,8 @@
     const layoutOptions = {responsive: true, displaylogo: false, scrollZoom: true};
     const plotPromises = [Plotly.newPlot("trajectory-chart", [
       line("truth", states.map((s) => s[0]), "#fff", {y: states.map((s) => s[1]), x: states.map((s) => s[0]), customdata: indices}),
-      line("estimate", estimates.map((s) => s[0]), "#999", {y: estimates.map((s) => s[1]), x: estimates.map((s) => s[0]), customdata: indices, line: {color: "#999", dash: "dash", width: 1.5}}),
-      {type: "scatter", mode: "markers", name: "target", x: [flight.target_x], y: [0], marker: {color: "#fff", size: 8, symbol: "circle"}}
+      line("estimate", estimates.map((s) => s[0]), "#51c7d1", {y: estimates.map((s) => s[1]), x: estimates.map((s) => s[0]), customdata: indices, line: {color: "#51c7d1", dash: "dash", width: 1.5}}),
+      {type: "scatter", mode: "markers", name: "target", x: [flight.target_x], y: [0], marker: {color: "#e9b66b", size: 8, symbol: "circle"}}
     ], {
       ...plotLayout("Altitude (m)"),
       xaxis: {title: "Horizontal position (m)", gridcolor: "#222"},
@@ -376,31 +408,31 @@
     const plotSpecs = [
       ["altitude-chart", [
         line("truth", states.map((s) => s[1]), "#fff"),
-        line("estimate", estimates.map((s) => s[1]), "#999", {line: {color: "#999", dash: "dash", width: 1.5}})
+        line("estimate", estimates.map((s) => s[1]), "#51c7d1", {line: {color: "#51c7d1", dash: "dash", width: 1.5}})
       ], "Altitude (m)"],
       ["velocity-chart", [
         line("horizontal truth", states.map((s) => s[2]), "#fff"),
-        line("horizontal estimate", estimates.map((s) => s[2]), "#fff", {line: {color: "#fff", dash: "dash", width: 1.5}}),
+        line("horizontal estimate", estimates.map((s) => s[2]), "#51c7d1", {line: {color: "#51c7d1", dash: "dash", width: 1.5}}),
         line("vertical truth", states.map((s) => s[3]), "#999"),
-        line("vertical estimate", estimates.map((s) => s[3]), "#999", {line: {color: "#999", dash: "dash", width: 1.5}})
+        line("vertical estimate", estimates.map((s) => s[3]), "#e9b66b", {line: {color: "#e9b66b", dash: "dash", width: 1.5}})
       ], "Velocity (m/s)"],
       ["attitude-chart", [
         line("attitude truth", states.map((s) => s[4] * 180 / Math.PI), "#fff"),
-        line("attitude estimate", estimates.map((s) => s[4] * 180 / Math.PI), "#fff", {line: {color: "#fff", dash: "dash", width: 1.5}}),
+        line("attitude estimate", estimates.map((s) => s[4] * 180 / Math.PI), "#51c7d1", {line: {color: "#51c7d1", dash: "dash", width: 1.5}}),
         line("rate truth", states.map((s) => s[5] * 180 / Math.PI), "#999"),
-        line("rate estimate", estimates.map((s) => s[5] * 180 / Math.PI), "#999", {line: {color: "#999", dash: "dash", width: 1.5}})
+        line("rate estimate", estimates.map((s) => s[5] * 180 / Math.PI), "#e9b66b", {line: {color: "#e9b66b", dash: "dash", width: 1.5}})
       ], "Angle / rate (deg, deg/s)"],
       ["mass-chart", [
         line("truth", states.map((s) => s[6]), "#fff"),
-        line("estimate", estimates.map((s) => s[6]), "#999", {line: {color: "#999", dash: "dash", width: 1.5}})
+        line("estimate", estimates.map((s) => s[6]), "#51c7d1", {line: {color: "#51c7d1", dash: "dash", width: 1.5}})
       ], "Mass (kg)"],
       ["thrust-chart", [
-        line("command", flight.thrust_command, "#999", {line: {color: "#999", dash: "dash", width: 1.5}}),
-        line("applied", flight.thrust, "#fff")
+        line("command", flight.thrust_command, "#e9b66b", {line: {color: "#e9b66b", dash: "dash", width: 1.5}}),
+        line("applied", flight.thrust, "#51c7d1")
       ], "Thrust (N)"],
       ["torque-chart", [
-        line("command", flight.torque_command, "#999", {line: {color: "#999", dash: "dash", width: 1.5}}),
-        line("applied", flight.torque, "#fff")
+        line("command", flight.torque_command, "#e9b66b", {line: {color: "#e9b66b", dash: "dash", width: 1.5}}),
+        line("applied", flight.torque, "#51c7d1")
       ], "Torque (N m)"]
     ];
     for (const [id, traces, yTitle, extra] of plotSpecs) {
@@ -413,11 +445,33 @@
     }).catch(() => {
       document.getElementById("plot-warning").style.display = "block";
     });
-    document.getElementById("landing-summary").innerHTML =
-      `<strong>${flight.metrics.safe ? "SAFE TOUCHDOWN" : "OUTSIDE SAFE LIMITS"}</strong><br>` +
-      `Landing error ${format(flight.metrics.landing_error_m)} m · ` +
-      `vertical impact ${format(flight.metrics.touchdown_vertical_speed_mps)} m/s · ` +
-      `propellant ${format(flight.metrics.fuel_used_kg)} kg`;
+  }
+
+  function renderComparison() {
+    const rows = flight.comparison || [];
+    const section = document.getElementById("controller-comparison");
+    const body = document.getElementById("comparison-body");
+    if (!rows.length) {
+      section.hidden = true;
+      return;
+    }
+    for (const comparison of rows) {
+      const row = body.insertRow();
+      if (comparison.controller.toLowerCase() === flight.controller.toLowerCase()) row.className = "current";
+      const values = [
+        comparison.controller.toUpperCase(),
+        comparison.safe ? "SAFE" : "UNSAFE",
+        format(comparison.landing_error_m),
+        format(comparison.touchdown_vertical_speed_mps),
+        format(comparison.touchdown_horizontal_speed_mps),
+        format(comparison.fuel_used_kg)
+      ];
+      values.forEach((value, index) => {
+        const cell = row.insertCell();
+        cell.textContent = value;
+        if (index === 1) cell.className = comparison.safe ? "safe-status" : "unsafe-status";
+      });
+    }
   }
 
   function updateCursors(index) {

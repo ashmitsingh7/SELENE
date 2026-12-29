@@ -6,7 +6,36 @@ from controllers.mpc_controller import MPCController
 from controllers.pid_controller import PIDController
 from dynamics.lander_model import LanderConfig, LanderState
 from experiments.metrics import calculate_metrics
-from simulation.simulation_runner import SimulationRunner
+from simulation.simulation_runner import SimulationResult, SimulationRunner
+
+
+def run_nominal_comparison(
+    config: LanderConfig,
+    duration: float,
+    sensor_noise: float,
+    seed: int,
+    existing_result: SimulationResult,
+    existing_controller: str,
+) -> list[dict[str, str | float | bool]]:
+    rows = []
+    for name, make_controller in (
+        ("pid", PIDController),
+        ("lqr", LQRController),
+        ("mpc", MPCController),
+    ):
+        if name == existing_controller:
+            result = existing_result
+        else:
+            result = SimulationRunner(
+                make_controller(config),
+                config,
+                LanderState(),
+                duration,
+                sensor_noise,
+                seed,
+            ).run()
+        rows.append({"controller": name, **calculate_metrics(result, config)})
+    return rows
 
 
 def run_comparison(

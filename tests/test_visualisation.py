@@ -9,7 +9,19 @@ from visualisation.dashboard import save_dashboard
 def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     config = LanderConfig()
     result = SimulationRunner(config=config, duration=0.1).run()
-    destination = save_dashboard(result, config, "pid", tmp_path / "flight.html")
+    comparison = [
+        {
+            "controller": "pid",
+            "safe": True,
+            "landing_error_m": 0.2,
+            "touchdown_vertical_speed_mps": 1.0,
+            "touchdown_horizontal_speed_mps": 0.5,
+            "fuel_used_kg": 50.0,
+        }
+    ]
+    destination = save_dashboard(
+        result, config, "pid", tmp_path / "flight.html", comparison
+    )
     html = destination.read_text(encoding="utf-8")
     match = re.search(
         r'<script id="flight-data" type="application/json">(.*?)</script>',
@@ -22,6 +34,7 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     assert len(data["time"]) == len(result.time)
     assert len(data["estimates"]) == len(result.estimated_states)
     assert len(data["thrust_command"]) == len(result.thrust_command)
+    assert data["comparison"] == comparison
     assert "plotly.js-dist-min@4.4.0" in html
     assert "altitude-chart" in html
     assert 'id="altitude-truth"' in html
@@ -30,4 +43,7 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     assert "--text: #fff" in html
     assert "SF Pro Display" in html and "BlinkMacSystemFont" in html
     assert 'id="thrust-chart"' in html and 'id="torque-chart"' in html
+    assert "NOMINAL CONTROLLER COMPARISON" in html
+    assert "renderComparison" in html
+    assert "#51c7d1" in html and "#e9b66b" in html
     assert "#42d6d0" not in html

@@ -11,6 +11,7 @@ def save_dashboard(
     config: LanderConfig,
     controller: str,
     output_path: str | Path,
+    comparison: list[dict[str, str | float | bool]] | None = None,
 ) -> Path:
     """Write a browser replay with synchronized state and actuator telemetry."""
     template_path = Path(__file__).with_name("dashboard.html")
@@ -28,6 +29,7 @@ def save_dashboard(
         "torque": result.torque.tolist(),
         "torque_command": result.torque_command.tolist(),
         "metrics": calculate_metrics(result, config),
+        "comparison": comparison or [],
     }
     encoded = json.dumps(flight, allow_nan=False, separators=(",", ":"))
     encoded = encoded.replace("</", "<\\/")

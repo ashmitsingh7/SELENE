@@ -5,7 +5,11 @@ from controllers.lqr_controller import LQRController
 from controllers.mpc_controller import MPCController
 from controllers.pid_controller import PIDController
 from dynamics.lander_model import LanderConfig, LanderState
-from experiments.controller_comparison import run_comparison, write_comparison_csv
+from experiments.controller_comparison import (
+    run_comparison,
+    run_nominal_comparison,
+    write_comparison_csv,
+)
 from experiments.metrics import calculate_metrics
 from experiments.plot_results import save_plots
 from experiments.robustness import run_robustness
@@ -79,8 +83,20 @@ def main() -> None:
     save_plots(result, args.plot_dir)
     print(f"Telemetry plot written to {args.plot_dir}/landing_telemetry.png")
     if args.dashboard:
+        comparison = run_nominal_comparison(
+            config,
+            args.duration,
+            sensor_noise,
+            args.seed,
+            result,
+            args.controller,
+        )
         dashboard_path = save_dashboard(
-            result, config, controllers[args.controller].name, args.dashboard
+            result,
+            config,
+            controllers[args.controller].name,
+            args.dashboard,
+            comparison,
         )
         print(f"Interactive flight replay written to {dashboard_path}")
 

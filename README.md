@@ -52,7 +52,9 @@ playback/speed controls, live state and landing metrics, and interactive
 trajectory, velocity, attitude, fuel, thrust and torque charts. It uses
 [Plotly.js 4.4.0](https://github.com/plotly/plotly.js), an MIT-licensed
 open-source charting library loaded from jsDelivr; charts need an internet
-connection, while the canvas animation and live telemetry work offline.
+connection, while the canvas animation and live telemetry work offline. Dashboard
+generation also runs any remaining nominal PID, LQR, and MPC cases with the same
+settings and adds their touchdown and fuel results in a comparison table.
 
 Run all four controllers over the nominal, lateral-drift, and lower-altitude
 scenarios and write a CSV comparison with `python main.py --compare --duration
