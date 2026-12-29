@@ -7,65 +7,52 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0b1220;
-      --panel: #111b2d;
-      --panel-hi: #17243a;
-      --line: #263650;
-      --text: #e8eef8;
-      --muted: #97a9c2;
-      --cyan: #42d6d0;
-      --amber: #ffbf69;
-      --red: #ff7185;
+      --bg: #000;
+      --line: #333;
+      --text: #fff;
+      --muted: #fff;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: radial-gradient(ellipse at 50% -20%, #1d3150 0, var(--bg) 55%);
+      background: var(--bg);
       color: var(--text);
       font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     }
-    main { width: min(1500px, 96vw); margin: 0 auto; padding: 22px 0 30px; }
+    main { width: min(1400px, 96vw); margin: 0 auto; padding: 18px 0 24px; }
     header { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
-    h1 { margin: 0; font-size: clamp(22px, 3vw, 34px); letter-spacing: .04em; }
+    h1 { margin: 0; font-size: 24px; }
     .subtitle { color: var(--muted); margin-top: 4px; }
-    .badge {
-      border: 1px solid #246b72; color: var(--cyan); border-radius: 99px;
-      padding: 6px 12px; white-space: nowrap; font-weight: 700;
-    }
-    .toolbar, .panel, .metric {
-      background: linear-gradient(160deg, var(--panel-hi), var(--panel));
-      border: 1px solid var(--line); border-radius: 12px;
-      box-shadow: 0 10px 28px #0002;
-    }
+    .badge { color: var(--text); font-weight: 700; }
+    .toolbar, .panel, .metric { background: #000; border: 1px solid var(--line); border-radius: 4px; }
     .toolbar {
-      margin: 18px 0; padding: 12px 16px; display: flex; align-items: center;
-      gap: 12px; flex-wrap: wrap;
+      margin: 14px 0; padding: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
     button, select {
-      background: #20324d; border: 1px solid #38516f; color: var(--text);
-      border-radius: 7px; padding: 8px 13px; font: inherit; cursor: pointer;
+      background: #000; border: 1px solid #666; color: var(--text);
+      border-radius: 3px; padding: 6px 10px; font: inherit; cursor: pointer;
     }
-    button:hover, select:hover { border-color: var(--cyan); }
-    #scrubber { flex: 1 1 320px; accent-color: var(--cyan); }
-    #clock { min-width: 112px; color: var(--cyan); font-variant-numeric: tabular-nums; }
-    .upper { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); gap: 14px; }
-    .panel { padding: 14px; min-width: 0; }
-    .panel h2 { margin: 0 0 10px; color: #d4e2f5; font-size: 15px; letter-spacing: .03em; }
-    #scene { width: 100%; height: 385px; display: block; border-radius: 8px; background: #09111e; }
+    button:hover, select:hover { border-color: #fff; }
+    #scrubber { flex: 1 1 320px; accent-color: #fff; }
+    #clock { min-width: 112px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .upper { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); gap: 10px; }
+    .panel { padding: 10px; min-width: 0; }
+    .panel h2 { margin: 0 0 8px; color: var(--text); font-size: 13px; font-weight: 600; }
+    #scene { width: 100%; height: 340px; display: block; background: #000; }
     .scene-note { color: var(--muted); font-size: 12px; margin: 8px 2px 0; }
-    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .metric { padding: 12px; }
-    .metric .label { color: var(--muted); font-size: 12px; }
-    .metric .value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .metric .unit { color: var(--muted); font-size: 12px; margin-left: 4px; }
-    .metric .truth { color: var(--muted); font-size: 11px; margin-top: 3px; }
-    .summary { margin-top: 12px; padding: 12px; border-radius: 8px; background: #0c1727; }
-    .summary strong { color: var(--cyan); }
-    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
-    .chart { height: 300px; width: 100%; }
-    #plot-warning { color: var(--amber); display: none; padding: 12px; }
+    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .metric { padding: 8px; }
+    .metric .label { color: var(--muted); font-size: 11px; }
+    .metric .value { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .metric .unit { color: var(--muted); font-size: 11px; margin-left: 4px; }
+    .metric .truth { color: var(--muted); font-size: 10px; margin-top: 2px; }
+    .summary { margin-top: 8px; padding: 8px 0 0; border-top: 1px solid var(--line); }
+    .summary strong { color: var(--text); }
+    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .chart { height: 260px; width: 100%; }
+    #plot-warning { color: var(--text); display: none; padding: 12px; }
     footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
-    footer a { color: var(--cyan); }
+    footer a { color: var(--text); }
     @media (max-width: 820px) {
       .upper, .charts { grid-template-columns: 1fr; }
       #scene { height: 320px; }
@@ -78,8 +65,8 @@
 <main>
   <header>
     <div>
-      <h1>SELENE <span style="color:var(--cyan)">/</span> FLIGHT REPLAY</h1>
-      <div class="subtitle">Closed-loop lunar descent · EKF estimate vs. plant truth · applied actuator telemetry</div>
+      <h1>SELENE / FLIGHT REPLAY</h1>
+      <div class="subtitle">EKF estimate vs. plant truth</div>
     </div>
     <div class="badge" id="controller-badge">CONTROLLER</div>
   </header>
@@ -102,10 +89,10 @@
     <article class="panel">
       <h2>PLANAR FLIGHT SCENE</h2>
       <canvas id="scene" aria-label="Animated lunar lander descent"></canvas>
-      <div class="scene-note">Schematic view (horizontal and vertical scales differ). The path, target, attitude, and applied engine plume are drawn from simulation telemetry.</div>
+      <div class="scene-note">Schematic 2D view (axes not to scale).</div>
     </article>
     <article class="panel">
-      <h2>LIVE EKF ESTIMATE <span style="color:var(--muted)">/ PLANT TRUTH</span></h2>
+      <h2>LIVE ESTIMATE / PLANT TRUTH</h2>
       <div class="metrics">
         <div class="metric"><div class="label">ALTITUDE</div><span class="value" id="altitude">—</span><span class="unit">m</span><div class="truth" id="altitude-truth"></div></div>
         <div class="metric"><div class="label">DOWNRANGE ERROR</div><span class="value" id="range-error">—</span><span class="unit">m</span><div class="truth" id="range-error-truth"></div></div>
@@ -126,12 +113,13 @@
     <article class="panel"><h2>TRANSLATIONAL VELOCITY</h2><div class="chart" id="velocity-chart"></div></article>
     <article class="panel"><h2>ATTITUDE RESPONSE</h2><div class="chart" id="attitude-chart"></div></article>
     <article class="panel"><h2>VEHICLE MASS</h2><div class="chart" id="mass-chart"></div></article>
-    <article class="panel"><h2>THRUST / TORQUE · COMMAND VS APPLIED</h2><div class="chart" id="actuator-chart"></div></article>
+    <article class="panel"><h2>THRUST: COMMAND / APPLIED</h2><div class="chart" id="thrust-chart"></div></article>
+    <article class="panel"><h2>TORQUE: COMMAND / APPLIED</h2><div class="chart" id="torque-chart"></div></article>
   </section>
 
   <footer>
-    SELENE research simulation · touchdown metrics are model-based, not a flight-safety certification.
-    Charts use <a href="https://github.com/plotly/plotly.js" target="_blank" rel="noreferrer">Plotly.js 4.4.0</a> (MIT license).
+    Research simulation · not flight-qualified ·
+    <a href="https://github.com/plotly/plotly.js" target="_blank" rel="noreferrer">Plotly.js 4.4.0 (MIT)</a>
   </footer>
 </main>
 
@@ -148,7 +136,7 @@
   const canvas = document.getElementById("scene");
   const ctx = canvas.getContext("2d");
   const scrubber = document.getElementById("scrubber");
-  const plotIds = ["altitude-chart", "velocity-chart", "attitude-chart", "mass-chart", "actuator-chart"];
+  const plotIds = ["altitude-chart", "velocity-chart", "attitude-chart", "mass-chart", "thrust-chart", "torque-chart"];
   let frame = 0;
   let playhead = 0;
   let playing = false;
@@ -195,7 +183,7 @@
       ctx.lineTo(0, 22 + 22 * plume);
       ctx.lineTo(5, 13);
       ctx.closePath();
-      ctx.fillStyle = `rgba(255, ${Math.round(165 - 55 * plume)}, 70, ${0.45 + 0.5 * plume})`;
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + 0.5 * plume})`;
       ctx.fill();
     }
     ctx.beginPath();
@@ -205,15 +193,15 @@
     ctx.lineTo(-6, 14);
     ctx.lineTo(-9, 5);
     ctx.closePath();
-    ctx.fillStyle = "#d7e5f3";
-    ctx.strokeStyle = "#42d6d0";
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(-6, 9); ctx.lineTo(-15, 19);
     ctx.moveTo(6, 9); ctx.lineTo(15, 19);
-    ctx.strokeStyle = "#ffbf69";
+    ctx.strokeStyle = "#aaa";
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
@@ -231,9 +219,9 @@
     const estimate = estimates[frame];
     const position = point(current[0], current[1], width, height, margin);
 
-    ctx.strokeStyle = "#21324a";
+    ctx.strokeStyle = "#333";
     ctx.lineWidth = 1;
-    ctx.fillStyle = "#91a5be";
+    ctx.fillStyle = "#fff";
     ctx.font = "11px system-ui";
     for (let tick = 0; tick <= 4; tick += 1) {
       const altitude = maxAltitude * tick / 4;
@@ -241,13 +229,13 @@
       ctx.beginPath(); ctx.moveTo(margin, y); ctx.lineTo(width - margin, y); ctx.stroke();
       ctx.fillText(`${Math.round(altitude)} m`, 5, y - 4);
     }
-    ctx.strokeStyle = "#b18b55";
+    ctx.strokeStyle = "#777";
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(margin, ground); ctx.lineTo(width - margin, ground); ctx.stroke();
 
     const target = point(flight.target_x, 0, width, height, margin);
-    ctx.strokeStyle = "#42d6d0";
-    ctx.fillStyle = "#42d6d0";
+    ctx.strokeStyle = "#fff";
+    ctx.fillStyle = "#fff";
     ctx.beginPath(); ctx.arc(target.x, ground - 5, 5, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.moveTo(target.x, ground - 16); ctx.lineTo(target.x, ground - 34); ctx.stroke();
     ctx.fillText("TARGET", target.x + 8, ground - 21);
@@ -257,13 +245,13 @@
       const p = point(state[0], state[1], width, height, margin);
       if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
     });
-    ctx.strokeStyle = "rgba(66,214,208,.8)";
+    ctx.strokeStyle = "rgba(255,255,255,.65)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = "#ffbf69";
+    ctx.fillStyle = "#fff";
     ctx.beginPath(); ctx.arc(position.x, position.y, 3, 0, Math.PI * 2); ctx.fill();
     drawLander(position.x, position.y, current[4], flight.thrust[frame]);
-    ctx.fillStyle = "#c3d0e1";
+    ctx.fillStyle = "#fff";
     ctx.fillText(`T+${format(time[frame])} s`, width - 90, 22);
 
     document.getElementById("altitude").textContent = format(estimate[1], 1);
@@ -338,21 +326,22 @@
 
   const indices = Array.from({length: n}, (_, i) => i);
   const plotLayout = (yTitle, extra = {}) => ({
-    paper_bgcolor: "rgba(0,0,0,0)",
-    plot_bgcolor: "rgba(7,14,25,.45)",
-    margin: {l: 58, r: 20, t: 18, b: 48},
-    font: {color: "#c9d6e8", family: "system-ui, sans-serif", size: 11},
-    xaxis: {title: "Time (s)", gridcolor: "#263650", zerolinecolor: "#263650"},
-    yaxis: {title: yTitle, gridcolor: "#263650", zerolinecolor: "#52627a"},
-    legend: {orientation: "h", y: 1.12},
-    shapes: [{type: "line", x0: time[0], x1: time[0], y0: 0, y1: 1, yref: "paper", line: {color: "#ff7185", dash: "dot", width: 1}}],
+    paper_bgcolor: "#000",
+    plot_bgcolor: "#000",
+    margin: {l: 52, r: 16, t: 14, b: 42},
+    font: {color: "#fff", family: "system-ui, sans-serif", size: 10},
+    xaxis: {title: "Time (s)", gridcolor: "#222", zerolinecolor: "#555"},
+    yaxis: {title: yTitle, gridcolor: "#222", zerolinecolor: "#555"},
+    legend: {orientation: "h", y: 1.08},
+    hoverlabel: {bgcolor: "#000", bordercolor: "#777", font: {color: "#fff"}},
+    shapes: [{type: "line", x0: time[0], x1: time[0], y0: 0, y1: 1, yref: "paper", line: {color: "#fff", dash: "dot", width: 1}}],
     ...extra
   });
 
   function line(name, values, color, extra = {}) {
     return {
       type: "scatter", mode: "lines", name, x: time, y: values,
-      customdata: indices, line: {color, width: 2}, ...extra
+      customdata: indices, line: {color, width: 1.5}, ...extra
     };
   }
 
@@ -375,44 +364,44 @@
     }
     const layoutOptions = {responsive: true, displaylogo: false, scrollZoom: true};
     const plotPromises = [Plotly.newPlot("trajectory-chart", [
-      line("plant truth", states.map((s) => s[0]), "#42d6d0", {y: states.map((s) => s[1]), x: states.map((s) => s[0]), customdata: indices}),
-      line("EKF estimate", estimates.map((s) => s[0]), "#ffbf69", {y: estimates.map((s) => s[1]), x: estimates.map((s) => s[0]), customdata: indices, line: {color: "#ffbf69", dash: "dash", width: 1.5}}),
-      {type: "scatter", mode: "markers", name: "landing target", x: [flight.target_x], y: [0], marker: {color: "#ffbf69", size: 11, symbol: "star"}}
+      line("truth", states.map((s) => s[0]), "#fff", {y: states.map((s) => s[1]), x: states.map((s) => s[0]), customdata: indices}),
+      line("estimate", estimates.map((s) => s[0]), "#999", {y: estimates.map((s) => s[1]), x: estimates.map((s) => s[0]), customdata: indices, line: {color: "#999", dash: "dash", width: 1.5}}),
+      {type: "scatter", mode: "markers", name: "target", x: [flight.target_x], y: [0], marker: {color: "#fff", size: 8, symbol: "circle"}}
     ], {
       ...plotLayout("Altitude (m)"),
-      xaxis: {title: "Horizontal position (m)", gridcolor: "#263650"},
-      yaxis: {title: "Altitude (m)", gridcolor: "#263650", rangemode: "tozero"},
+      xaxis: {title: "Horizontal position (m)", gridcolor: "#222"},
+      yaxis: {title: "Altitude (m)", gridcolor: "#222", rangemode: "tozero"},
       shapes: []
     }, layoutOptions)];
     const plotSpecs = [
       ["altitude-chart", [
-        line("plant truth", states.map((s) => s[1]), "#42d6d0"),
-        line("EKF estimate", estimates.map((s) => s[1]), "#ffbf69", {line: {color: "#ffbf69", dash: "dash", width: 1.5}})
+        line("truth", states.map((s) => s[1]), "#fff"),
+        line("estimate", estimates.map((s) => s[1]), "#999", {line: {color: "#999", dash: "dash", width: 1.5}})
       ], "Altitude (m)"],
       ["velocity-chart", [
-        line("horizontal · truth", states.map((s) => s[2]), "#ffbf69"),
-        line("horizontal · EKF", estimates.map((s) => s[2]), "#ffe0a8", {line: {color: "#ffe0a8", dash: "dash", width: 1.5}}),
-        line("vertical · truth", states.map((s) => s[3]), "#42d6d0"),
-        line("vertical · EKF", estimates.map((s) => s[3]), "#a5f1ed", {line: {color: "#a5f1ed", dash: "dash", width: 1.5}})
+        line("horizontal truth", states.map((s) => s[2]), "#fff"),
+        line("horizontal estimate", estimates.map((s) => s[2]), "#fff", {line: {color: "#fff", dash: "dash", width: 1.5}}),
+        line("vertical truth", states.map((s) => s[3]), "#999"),
+        line("vertical estimate", estimates.map((s) => s[3]), "#999", {line: {color: "#999", dash: "dash", width: 1.5}})
       ], "Velocity (m/s)"],
       ["attitude-chart", [
-        line("attitude · truth", states.map((s) => s[4] * 180 / Math.PI), "#42d6d0"),
-        line("attitude · EKF", estimates.map((s) => s[4] * 180 / Math.PI), "#a5f1ed", {line: {color: "#a5f1ed", dash: "dash", width: 1.5}}),
-        line("rate · truth", states.map((s) => s[5] * 180 / Math.PI), "#ffbf69"),
-        line("rate · EKF", estimates.map((s) => s[5] * 180 / Math.PI), "#ffe0a8", {line: {color: "#ffe0a8", dash: "dash", width: 1.5}})
-      ], "Degrees / deg/s"],
+        line("attitude truth", states.map((s) => s[4] * 180 / Math.PI), "#fff"),
+        line("attitude estimate", estimates.map((s) => s[4] * 180 / Math.PI), "#fff", {line: {color: "#fff", dash: "dash", width: 1.5}}),
+        line("rate truth", states.map((s) => s[5] * 180 / Math.PI), "#999"),
+        line("rate estimate", estimates.map((s) => s[5] * 180 / Math.PI), "#999", {line: {color: "#999", dash: "dash", width: 1.5}})
+      ], "Angle / rate (deg, deg/s)"],
       ["mass-chart", [
-        line("mass · truth", states.map((s) => s[6]), "#c59bff"),
-        line("mass · EKF", estimates.map((s) => s[6]), "#e0ccff", {line: {color: "#e0ccff", dash: "dash", width: 1.5}})
+        line("truth", states.map((s) => s[6]), "#fff"),
+        line("estimate", estimates.map((s) => s[6]), "#999", {line: {color: "#999", dash: "dash", width: 1.5}})
       ], "Mass (kg)"],
-      ["actuator-chart", [
-        line("thrust command", flight.thrust_command, "#ffbf69"),
-        line("thrust applied", flight.thrust, "#42d6d0"),
-        line("torque command", flight.torque_command, "#ff7185", {yaxis: "y2"}),
-        line("torque applied", flight.torque, "#b9c6d8", {yaxis: "y2"})
-      ], "Thrust (N)", {
-        yaxis2: {title: "Torque (N m)", overlaying: "y", side: "right", gridcolor: "rgba(0,0,0,0)"}
-      }]
+      ["thrust-chart", [
+        line("command", flight.thrust_command, "#999", {line: {color: "#999", dash: "dash", width: 1.5}}),
+        line("applied", flight.thrust, "#fff")
+      ], "Thrust (N)"],
+      ["torque-chart", [
+        line("command", flight.torque_command, "#999", {line: {color: "#999", dash: "dash", width: 1.5}}),
+        line("applied", flight.torque, "#fff")
+      ], "Torque (N m)"]
     ];
     for (const [id, traces, yTitle, extra] of plotSpecs) {
       plotPromises.push(Plotly.newPlot(id, traces, plotLayout(yTitle, extra), layoutOptions));
