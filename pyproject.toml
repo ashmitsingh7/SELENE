@@ -14,7 +14,10 @@ selene = "main:main"
 
 [tool.setuptools]
 py-modules = ["main"]
-packages = ["dynamics", "guidance", "navigation", "controllers", "simulation", "experiments"]
+packages = ["dynamics", "guidance", "navigation", "controllers", "simulation", "experiments", "visualisation"]
+
+[tool.setuptools.package-data]
+visualisation = ["dashboard.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

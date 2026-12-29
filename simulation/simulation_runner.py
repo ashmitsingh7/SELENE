@@ -19,6 +19,7 @@ class SimulationResult:
     computation_time_s: float
     thrust_command: np.ndarray
     torque_command: np.ndarray
+    estimated_states: np.ndarray
 
     @property
     def final_state(self) -> LanderState:
@@ -66,6 +67,7 @@ class SimulationRunner:
         torques = [0.0]
         thrust_commands = [0.0]
         torque_commands = [0.0]
+        estimated_states = []
         elapsed = 0.0
         next_control = 0.0
         actuator_state = ActuatorState()
@@ -79,6 +81,10 @@ class SimulationRunner:
                     thrust=actuator_state.thrust,
                     torque=actuator_state.torque,
                 )
+                if estimated_states:
+                    estimated_states[-1] = estimate.as_array()
+                else:
+                    estimated_states.append(estimate.as_array())
                 thrust_command, torque_command = self.controller.control(
                     estimate, cfg.control_dt, actuator_state
                 )
@@ -104,6 +110,7 @@ class SimulationRunner:
             torques.append(applied.torque)
             thrust_commands.append(thrust_command)
             torque_commands.append(torque_command)
+            estimated_states.append(estimate.as_array())
             if state.mass <= cfg.dry_mass and state.vh < 0 and state.h < 50:
                 break
         return SimulationResult(
@@ -115,4 +122,5 @@ class SimulationRunner:
             perf_counter() - start_time,
             np.asarray(thrust_commands),
             np.asarray(torque_commands),
+            np.asarray(estimated_states),
         )

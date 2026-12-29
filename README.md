@@ -39,6 +39,21 @@ Metrics are printed as JSON, and `outputs/landing_telemetry.png` is generated.
 The configurable initial condition and vehicle assumptions are in
 `dynamics/lander_model.py`.
 
+Generate a detailed browser replay from any controller run:
+
+```bash
+python main.py --controller mpc \
+  --plot-dir outputs/demo/mpc \
+  --dashboard outputs/demo/mpc/flight.html
+```
+
+Open the HTML file locally. The replay includes a scrub-able 2D lander scene,
+playback/speed controls, live state and landing metrics, and interactive
+trajectory, velocity, attitude, fuel, thrust and torque charts. It uses
+[Plotly.js 4.4.0](https://github.com/plotly/plotly.js), an MIT-licensed
+open-source charting library loaded from jsDelivr; charts need an internet
+connection, while the canvas animation and live telemetry work offline.
+
 Run all four controllers over the nominal, lateral-drift, and lower-altitude
 scenarios and write a CSV comparison with `python main.py --compare --duration
 180`. The comparison reuses the same assumptions and seed for every run;

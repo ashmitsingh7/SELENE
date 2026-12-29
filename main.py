@@ -10,6 +10,7 @@ from experiments.metrics import calculate_metrics
 from experiments.plot_results import save_plots
 from experiments.robustness import run_robustness
 from simulation.simulation_runner import SimulationRunner
+from visualisation.dashboard import save_dashboard
 
 
 def main() -> None:
@@ -24,6 +25,7 @@ def main() -> None:
     )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--plot-dir", default="outputs")
+    parser.add_argument("--dashboard", help="Write interactive standalone HTML flight replay.")
     parser.add_argument("--compare", action="store_true", help="Run controller/scenario comparison and write CSV.")
     parser.add_argument("--robustness-runs", type=int, default=0, help="Run seeded disturbance/noise trials.")
     args = parser.parse_args()
@@ -76,6 +78,11 @@ def main() -> None:
     print(json.dumps(calculate_metrics(result, config), indent=2))
     save_plots(result, args.plot_dir)
     print(f"Telemetry plot written to {args.plot_dir}/landing_telemetry.png")
+    if args.dashboard:
+        dashboard_path = save_dashboard(
+            result, config, controllers[args.controller].name, args.dashboard
+        )
+        print(f"Interactive flight replay written to {dashboard_path}")
 
 
 if __name__ == "__main__":

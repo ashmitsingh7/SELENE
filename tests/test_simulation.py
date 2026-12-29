@@ -15,4 +15,5 @@ def test_default_pid_reaches_surface_and_metrics_are_finite():
     assert metrics["touchdown_vertical_speed_mps"] < 3.0
     assert metrics["landing_error_m"] < 10.0
     assert len(result.thrust_command) == len(result.time)
+    assert len(result.estimated_states) == len(result.time)
     assert result.thrust_command[1] > result.thrust[1]

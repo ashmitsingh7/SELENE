@@ -1,0 +1,38 @@
+import json
+from pathlib import Path
+
+from dynamics.lander_model import LanderConfig
+from experiments.metrics import calculate_metrics
+from simulation.simulation_runner import SimulationResult
+
+
+def save_dashboard(
+    result: SimulationResult,
+    config: LanderConfig,
+    controller: str,
+    output_path: str | Path,
+) -> Path:
+    """Write a browser replay with synchronized state and actuator telemetry."""
+    template_path = Path(__file__).with_name("dashboard.html")
+    template = template_path.read_text(encoding="utf-8")
+    flight = {
+        "controller": controller,
+        "target_x": config.target_x,
+        "gravity": config.gravity,
+        "max_thrust": config.max_thrust,
+        "time": result.time.tolist(),
+        "states": result.states.tolist(),
+        "estimates": result.estimated_states.tolist(),
+        "thrust": result.thrust.tolist(),
+        "thrust_command": result.thrust_command.tolist(),
+        "torque": result.torque.tolist(),
+        "torque_command": result.torque_command.tolist(),
+        "metrics": calculate_metrics(result, config),
+    }
+    encoded = json.dumps(flight, allow_nan=False, separators=(",", ":"))
+    encoded = encoded.replace("</", "<\\/")
+    html = template.replace("__FLIGHT_DATA__", encoded)
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(html, encoding="utf-8")
+    return destination
