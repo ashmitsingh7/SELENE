@@ -4,7 +4,8 @@ import json
 from controllers.lqr_controller import LQRController
 from controllers.mpc_controller import MPCController
 from controllers.pid_controller import PIDController
-from dynamics.lander_model import LanderConfig, LanderState
+from dynamics.lander_model import LanderState
+from dynamics.mission_profiles import make_mission_profile
 from experiments.controller_comparison import (
     run_comparison,
     run_nominal_comparison,
@@ -30,6 +31,12 @@ def main() -> None:
         choices=["selene", "apollo-polar"],
         default="apollo-polar",
         help="Select SELENE's local model or the adapted open-source Apollo polar plant.",
+    )
+    parser.add_argument(
+        "--vehicle-profile",
+        choices=["selene", "apollo-lm", "chandrayaan3"],
+        default="chandrayaan3",
+        help="Select a generic SELENE, NASA Apollo LM, or ISRO Chandrayaan-3 profile.",
     )
     parser.add_argument("--duration", type=float, default=180.0)
     parser.add_argument(
@@ -65,7 +72,7 @@ def main() -> None:
         parser.error("--paired-runs must be non-negative.")
 
     sensor_noise = 0.0 if args.sensor_noise is None else args.sensor_noise
-    config = LanderConfig()
+    config = make_mission_profile(args.vehicle_profile)
     if args.compare:
         rows = run_comparison(
             config, args.duration, sensor_noise, args.seed, args.plant
@@ -107,7 +114,7 @@ def main() -> None:
         print(f"Paired controller results written to {csv_path}")
         return
 
-    initial = LanderState()
+    initial = LanderState(mass=config.initial_mass)
     controllers = {
         "pid": PIDController(config),
         "lqr": LQRController(config),
@@ -126,6 +133,13 @@ def main() -> None:
     ).run()
     print(json.dumps(calculate_metrics(result, config), indent=2))
     print(f"Plant model: {args.plant}")
+    print(f"Vehicle profile: {config.profile_name}")
+    if config.landing_site_latitude_deg is not None:
+        print(
+            "Landing site: "
+            f"{config.landing_site_latitude_deg:.6f}°, "
+            f"{config.landing_site_longitude_deg:.6f}°"
+        )
     save_plots(result, args.plot_dir)
     print(f"Telemetry plot written to {args.plot_dir}/landing_telemetry.png")
     if args.dashboard:

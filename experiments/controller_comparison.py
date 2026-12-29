@@ -32,7 +32,7 @@ def run_nominal_comparison(
             result = SimulationRunner(
                 make_controller(config),
                 config,
-                LanderState(),
+                LanderState(mass=config.initial_mass),
                 duration,
                 sensor_noise,
                 seed,
@@ -57,9 +57,13 @@ def run_comparison(
 ) -> list[dict[str, str | float | bool]]:
     config = config or LanderConfig()
     scenarios = {
-        "nominal": LanderState(),
-        "lateral_drift": LanderState(x=250.0, h=1000.0, vx=15.0, vh=-30.0),
-        "lower_altitude": LanderState(x=50.0, h=400.0, vx=-5.0, vh=-18.0),
+        "nominal": LanderState(mass=config.initial_mass),
+        "lateral_drift": LanderState(
+            x=250.0, h=1000.0, vx=15.0, vh=-30.0, mass=config.initial_mass
+        ),
+        "lower_altitude": LanderState(
+            x=50.0, h=400.0, vx=-5.0, vh=-18.0, mass=config.initial_mass
+        ),
     }
     rows = []
     for scenario, initial_state in scenarios.items():

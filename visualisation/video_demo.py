@@ -70,8 +70,8 @@ def _draw_frame(
         font=font,
     )
     draw.text(
-        (804, 18),
-        f"MODEL / {plant_model.upper()}",
+        (680, 18),
+        f"{config.profile_name.upper()} / {plant_model.upper()}",
         fill=GRAY,
         font=font,
     )

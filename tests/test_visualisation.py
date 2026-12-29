@@ -4,6 +4,7 @@ import re
 from PIL import Image
 
 from dynamics.lander_model import LanderConfig
+from dynamics.mission_profiles import make_mission_profile
 from simulation.simulation_runner import SimulationRunner
 from visualisation.dashboard import save_dashboard
 from visualisation.video_demo import save_demo_gif
@@ -35,6 +36,8 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     data = json.loads(match.group(1))
     assert data["controller"] == "pid"
     assert data["plant_model"] == "apollo-polar"
+    assert data["vehicle_profile"] == "SELENE"
+    assert data["landing_site"] is None
     assert len(data["time"]) == len(result.time)
     assert len(data["estimates"]) == len(result.estimated_states)
     assert len(data["estimator_time"]) == len(result.estimator_time)
@@ -52,6 +55,7 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     assert 'id="thrust-chart"' in html and 'id="torque-chart"' in html
     assert "NOMINAL CONTROLLER COMPARISON" in html
     assert "flight.plant_model.toUpperCase()" in html
+    assert "flight.vehicle_profile" in html
     assert "EKF consistency mean" in html
     assert "renderComparison" in html
     assert "#51c7d1" in html and "#e9b66b" in html
@@ -68,3 +72,28 @@ def test_demo_gif_contains_multiple_flight_frames(tmp_path):
         assert animation.format == "GIF"
         assert animation.n_frames == 4
         assert animation.size == (960, 540)
+
+
+def test_dashboard_includes_chandrayaan3_mission_metadata(tmp_path):
+    config = make_mission_profile("chandrayaan3")
+    result = SimulationRunner(config=config, duration=0.1).run()
+
+    destination = save_dashboard(result, config, "pid", tmp_path / "chandrayaan.html")
+    html = destination.read_text(encoding="utf-8")
+    match = re.search(
+        r'<script id="flight-data" type="application/json">(.*?)</script>',
+        html,
+        re.DOTALL,
+    )
+
+    assert match is not None
+    data = json.loads(match.group(1))
+    assert data["vehicle_profile"] == "Chandrayaan-3"
+    assert data["landing_site"] == {
+        "latitude_deg": -69.367621,
+        "longitude_deg": 32.348126,
+    }
+    assert data["touchdown_limits"] == {
+        "vertical_speed_mps": 2.0,
+        "horizontal_speed_mps": 0.5,
+    }

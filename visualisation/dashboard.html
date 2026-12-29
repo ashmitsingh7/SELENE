@@ -159,7 +159,10 @@
   const states = flight.states;
   const estimates = flight.estimates;
   document.querySelector(".subtitle").textContent =
-    `EKF estimate vs. plant truth · ${flight.plant_model.toUpperCase()}`;
+    `EKF estimate vs. plant truth · ${flight.plant_model.toUpperCase()} · ${flight.vehicle_profile}` +
+    (flight.landing_site
+      ? ` · TARGET ${flight.landing_site.latitude_deg.toFixed(6)}°, ${flight.landing_site.longitude_deg.toFixed(6)}°`
+      : "");
   const n = time.length;
   const last = n - 1;
   const canvas = document.getElementById("scene");

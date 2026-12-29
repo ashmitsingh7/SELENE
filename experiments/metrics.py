@@ -13,24 +13,44 @@ SAFE_LANDING_LIMITS = {
 }
 
 
-def landing_failure_reasons(metrics: dict[str, float | bool]) -> list[str]:
+def landing_failure_reasons(
+    metrics: dict[str, str | float | bool], config: LanderConfig | None = None
+) -> list[str]:
     failures = []
     if not metrics["landed"]:
         failures.append("no_surface_contact")
     else:
+        limits = SAFE_LANDING_LIMITS.copy()
+        if config is not None:
+            limits["touchdown_vertical_speed_mps"] = (
+                config.touchdown_vertical_speed_limit_mps
+            )
+            limits["touchdown_horizontal_speed_mps"] = (
+                config.touchdown_horizontal_speed_limit_mps
+            )
         failures.extend(
             name
-            for name, limit in SAFE_LANDING_LIMITS.items()
+            for name, limit in limits.items()
             if float(metrics[name]) > limit
         )
     return failures
 
 
-def calculate_metrics(result: SimulationResult, config: LanderConfig) -> dict[str, float | bool]:
+def calculate_metrics(
+    result: SimulationResult, config: LanderConfig
+) -> dict[str, str | float | bool]:
     final = result.final_state
     fuel_used = max(0.0, result.states[0, 6] - final.mass)
-    metrics: dict[str, float | bool] = {
+    metrics: dict[str, str | float | bool] = {
         "landed": result.landed,
+        "vehicle_profile": config.profile_name,
+        "initial_mass_kg": float(result.states[0, 6]),
+        "touchdown_vertical_speed_limit_mps": (
+            config.touchdown_vertical_speed_limit_mps
+        ),
+        "touchdown_horizontal_speed_limit_mps": (
+            config.touchdown_horizontal_speed_limit_mps
+        ),
         "landing_error_m": abs(final.x - config.target_x),
         "touchdown_vertical_speed_mps": abs(final.vh),
         "touchdown_horizontal_speed_mps": abs(final.vx),
@@ -61,5 +81,5 @@ def calculate_metrics(result: SimulationResult, config: LanderConfig) -> dict[st
         ),
         "solver_max_time_s": result.solver_max_time_s,
     }
-    metrics["safe"] = not landing_failure_reasons(metrics)
+    metrics["safe"] = not landing_failure_reasons(metrics, config)
     return metrics

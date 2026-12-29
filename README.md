@@ -10,7 +10,8 @@ rigid-body/contact plant.
 
 | Capability | Included |
 | --- | --- |
-| Plant | Open-source 2D lunar polar model by default; SELENE Cartesian and experimental 3D models |
+| Plant | Open-source 2D lunar polar model with NASA GRAIL lunar constants; SELENE Cartesian and experimental 3D models |
+| Vehicle profiles | ISRO Chandrayaan-3 by default; NASA Apollo LM and generic SELENE profiles |
 | Controllers | PID, LQR, MPC, safe-MPC, adaptive-MPC |
 | Estimation | EKF with seven estimated sensor biases, NIS/NEES diagnostics |
 | Evaluation | Paired seeded trials, Wilson intervals, failure and solver statistics |
@@ -20,6 +21,8 @@ rigid-body/contact plant.
 
 Each animation is generated from a simulated controller run; use the command
 below to create the interactive HTML replay as well.
+The checked-in GIFs use the generic SELENE vehicle profile; profile-specific
+simulation runs and metrics are available through the CLI.
 
 <p align="center">
   <img src="docs/demos/pid-landing.gif" alt="PID lunar landing demo" width="48%">
@@ -49,6 +52,15 @@ python main.py --controller safe-mpc \
   --plot-dir outputs/demo/safe-mpc \
   --dashboard outputs/demo/safe-mpc/flight.html \
   --video docs/demos/safe-mpc-landing.gif
+```
+
+The CLI defaults to the ISRO Chandrayaan-3 vehicle profile. Select
+`--vehicle-profile apollo-lm` for NASA Apollo LM data or
+`--vehicle-profile selene` for the generic research vehicle. For example:
+
+```bash
+python main.py --vehicle-profile apollo-lm --controller safe-mpc \
+  --dashboard outputs/apollo-lm/flight.html
 ```
 
 The HTML replay shows the flight scene, live telemetry, estimator consistency,
@@ -97,7 +109,9 @@ fallbacks.
 
 A 3-run noisy development comparison with seed 42 gives a reproducible
 smoke-test snapshot, not independent held-out evidence; this seed was used
-during fallback tuning:
+during fallback tuning. These values were captured with the generic SELENE
+vehicle before mission profiles were added; use `--vehicle-profile selene` to
+compare against the same vehicle assumptions:
 
 | Controller | Safe | Target error (m) | Vertical impact (m/s) | Fuel (kg) | Runtime (s) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -130,6 +144,49 @@ translational dynamics only. The required upstream license is included at
 requires Python 3.13 while SELENE supports Python 3.10+, the small plant
 equations are adapted to SELENE's interface instead of installing the upstream
 package; no additional runtime dependency is required.
+
+### NASA and ISRO mission data
+
+The lunar point-mass environment uses the NASA GRAIL GRGM1200A reference
+radius (1,738.0 km) and gravitational parameter (4,902.80011526323 km³/s²).
+The polar model applies these in a monopole inverse-square gravity field; it
+does not load the full GRAIL harmonic field or local terrain.
+
+The default `--vehicle-profile chandrayaan3` applies ISRO-published values:
+1,752 kg Lander Module mass (including the 26 kg rover), four throttleable
+800 N engines (3,200 N total), vertical touchdown speed <= 2 m/s, horizontal
+touchdown speed <= 0.5 m/s, and the published prime landing-site coordinates
+69.367621° S, 32.348126° E. The interactive replay identifies the profile and
+displays its target coordinates. ISRO also lists eight 58 N attitude
+thrusters and a <= 12° landing slope; SELENE's planar torque actuator does not
+model thruster layout, and its planar touchdown check cannot evaluate surface
+slope. Site coordinates are replay metadata; the planar model's local target
+remains `x = 0` and is not projected onto lunar geography.
+
+The `apollo-lm` profile uses NASA NSSDCA's catalogued 15,264 kg LM mass, 45 kN
+maximum descent-engine thrust, and stage masses. The 6,910 kg dry-mass cutoff
+is derived by subtracting the cited 8,354 kg initial descent propellant from
+the catalogued mass. Its 306.9 s specific impulse is the measured Apollo 16
+LM-11 descent-system average reported by NASA NTRS.
+
+These are vehicle-parameter scenarios, not replays of either mission's
+trajectory. ISRO's cited fact sheet does not publish Chandrayaan-3 dry mass or
+specific impulse, so that profile explicitly retains SELENE's assumed 700 kg
+dry mass and 300 s specific impulse; these are not ISRO values. Initial
+conditions, attitude inertia, actuator slew rates, sensor errors, and
+controller models are still SELENE research assumptions. The Apollo profile
+also combines catalog values and an engine-performance measurement from
+different Apollo missions and is not a flight reconstruction. The existing
+controllers are not calibrated to reproduce either mission; with the
+Chandrayaan-3 mass/thrust profile and generic SELENE initial state, runs may
+fail the stricter ISRO touchdown limits. Treat that as a parameterized
+research case, not a successful Chandrayaan-3 landing simulation.
+
+Sources: [NASA GRAIL GRGM1200A metadata](https://trek.nasa.gov/moon/TrekWS/rest/cat/metadata/fgdc/html?label=gggrx_1200a_boug_l180.eq),
+[NASA NSSDCA Apollo 14 LM data](https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1971-008C),
+[NASA Apollo 16 LM-11 descent propulsion evaluation](https://ntrs.nasa.gov/api/citations/19740024177/downloads/19740024177.pdf),
+[ISRO Chandrayaan-3 details](https://www.isro.gov.in/Chandrayaan3_Details.html), and
+[ISRO Chandrayaan-3 landing brochure](https://www.isro.gov.in/ISRO_HINDI/NSPD2025/assets/pdf/CH3_Landing_Brochure.pdf).
 
 Use `--plant selene` to select SELENE's original local Cartesian, constant-
 gravity plant. Both plants share the same state and output interfaces; MPC
@@ -230,9 +287,10 @@ None of the controllers is flight-qualified.
 ## Research workflow
 
 Success is defined numerically: surface contact, horizontal error <= 10 m,
-touchdown vertical speed <= 3 m/s, horizontal speed <= 2 m/s, attitude error
-<= 0.15 rad, and angular rate <= 0.25 rad/s. `experiments/metrics.py` is the
-single source of these thresholds. This 2D point-mass touchdown check does not
+profile-specific touchdown speed limits (3/2 m/s for SELENE and 2/0.5 m/s for
+Chandrayaan-3, vertical/horizontal), attitude error <= 0.15 rad, and angular
+rate <= 0.25 rad/s. `experiments/metrics.py` applies these criteria from the
+selected vehicle configuration. This 2D point-mass touchdown check does not
 model landing legs, surface slope, or body contact; it must not be interpreted
 as a certified landing envelope.
 

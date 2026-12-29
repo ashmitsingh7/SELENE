@@ -28,9 +28,12 @@ class LanderState:
 class LanderConfig:
     gravity: float = 1.62
     dry_mass: float = 700.0
+    initial_mass: float = 1000.0
     max_thrust: float = 4000.0
     max_thrust_rate: float = 8000.0
     specific_impulse: float = 300.0
+    touchdown_vertical_speed_limit_mps: float = 3.0
+    touchdown_horizontal_speed_limit_mps: float = 2.0
     max_tilt: float = np.deg2rad(35.0)
     max_torque: float = 1200.0
     max_torque_rate: float = 6000.0
@@ -39,14 +42,20 @@ class LanderConfig:
     physics_dt: float = 0.01
     control_dt: float = 0.05
     target_x: float = 0.0
+    profile_name: str = "SELENE"
+    landing_site_latitude_deg: float | None = None
+    landing_site_longitude_deg: float | None = None
 
     def __post_init__(self) -> None:
         positive = (
             self.gravity,
             self.dry_mass,
+            self.initial_mass,
             self.max_thrust,
             self.max_thrust_rate,
             self.specific_impulse,
+            self.touchdown_vertical_speed_limit_mps,
+            self.touchdown_horizontal_speed_limit_mps,
             self.max_torque,
             self.max_torque_rate,
             self.inertia,
@@ -56,10 +65,26 @@ class LanderConfig:
         )
         if any(not np.isfinite(value) or value <= 0 for value in positive):
             raise ValueError("Physical parameters and timesteps must be finite and positive.")
+        if self.initial_mass < self.dry_mass:
+            raise ValueError("initial_mass must be at least dry_mass.")
         if not 0 < self.max_tilt < np.pi / 2:
             raise ValueError("max_tilt must be between zero and 90 degrees.")
         if not np.isfinite(self.target_x):
             raise ValueError("target_x must be finite.")
+        if not self.profile_name:
+            raise ValueError("profile_name must not be empty.")
+        latitude = self.landing_site_latitude_deg
+        longitude = self.landing_site_longitude_deg
+        if (latitude is None) != (longitude is None):
+            raise ValueError("Landing-site latitude and longitude must be set together.")
+        if latitude is not None and longitude is not None:
+            if (
+                not np.isfinite(latitude)
+                or not np.isfinite(longitude)
+                or not -90 <= latitude <= 90
+                or not -180 <= longitude <= 180
+            ):
+                raise ValueError("Landing-site coordinates must be valid latitude/longitude.")
 
 
 class LanderModel:

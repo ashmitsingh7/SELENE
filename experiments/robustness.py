@@ -43,6 +43,7 @@ def run_robustness(
             vx=float(rng.uniform(5.0, 15.0)),
             vh=float(rng.uniform(-35.0, -25.0)),
             theta=float(rng.uniform(-np.deg2rad(15.0), np.deg2rad(15.0))),
+            mass=config.initial_mass,
         )
         disturbance = (
             float(rng.uniform(-0.03, 0.03)),
@@ -74,7 +75,7 @@ def run_robustness(
             }
         )
         records[-1]["failure_reasons"] = ";".join(
-            landing_failure_reasons(records[-1])
+            landing_failure_reasons(records[-1], config)
         )
 
     numeric_metrics = [
@@ -89,6 +90,7 @@ def run_robustness(
     summary = {
         "controller": controller_name,
         "plant_model": plant_model,
+        "vehicle_profile": config.profile_name,
         "runs": runs,
         "safe_landing_rate": float(np.mean([record["safe"] for record in records])),
         "landing_rate": float(np.mean([record["landed"] for record in records])),
@@ -143,6 +145,7 @@ def run_paired_robustness(
             vx=float(rng.uniform(5.0, 15.0)),
             vh=float(rng.uniform(-35.0, -25.0)),
             theta=float(rng.uniform(-np.deg2rad(15.0), np.deg2rad(15.0))),
+            mass=config.initial_mass,
         )
         disturbance = (
             float(rng.uniform(-0.03, 0.03)),
@@ -173,7 +176,9 @@ def run_paired_robustness(
                     "disturbance_ax_mps2": disturbance[0],
                     "disturbance_az_mps2": disturbance[1],
                     **metrics,
-                    "failure_reasons": ";".join(landing_failure_reasons(metrics)),
+                    "failure_reasons": ";".join(
+                        landing_failure_reasons(metrics, config)
+                    ),
                 }
             )
 
@@ -273,7 +278,14 @@ def run_paired_robustness(
         }
         for name in CONTROLLERS
     }
-    return {"summary": {"plant_model": plant_model, **summary}, "runs": records}
+    return {
+        "summary": {
+            "plant_model": plant_model,
+            "vehicle_profile": config.profile_name,
+            **summary,
+        },
+        "runs": records,
+    }
 
 
 def _wilson_interval(successes: int, trials: int, z_score: float = 1.96) -> list[float]:

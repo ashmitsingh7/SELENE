@@ -21,6 +21,20 @@ def save_dashboard(
     flight = {
         "controller": controller,
         "plant_model": plant_model,
+        "vehicle_profile": config.profile_name,
+        "initial_mass": config.initial_mass,
+        "landing_site": (
+            {
+                "latitude_deg": config.landing_site_latitude_deg,
+                "longitude_deg": config.landing_site_longitude_deg,
+            }
+            if config.landing_site_latitude_deg is not None
+            else None
+        ),
+        "touchdown_limits": {
+            "vertical_speed_mps": config.touchdown_vertical_speed_limit_mps,
+            "horizontal_speed_mps": config.touchdown_horizontal_speed_limit_mps,
+        },
         "sensor_noise": sensor_noise,
         "target_x": config.target_x,
         "gravity": config.gravity,

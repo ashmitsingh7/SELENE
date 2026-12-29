@@ -3,6 +3,7 @@
 The translational equations are adapted from eliotthp/lunar-lander,
 sim/simulation.py, revision 6abb08b4766b2efde99b57f18fc2b2f10e0505a3.
 See third_party/eliotthp-lunar-lander/LICENSE for the MIT license.
+Lunar GM and reference radius use NASA's GRAIL GRGM1200A constants.
 """
 
 import numpy as np
@@ -10,10 +11,8 @@ import numpy as np
 from dynamics.lander_model import LanderConfig, LanderModel, LanderState
 
 
-MOON_RADIUS_M = 1_737_000.0
-MOON_GRAVITATIONAL_PARAMETER_M3_S2 = (
-    6.67408e-11 * 7.34767309e22
-)
+MOON_RADIUS_M = 1_738_000.0
+MOON_GRAVITATIONAL_PARAMETER_M3_S2 = 4.90280011526323e12
 
 
 class ApolloPolarLanderModel(LanderModel):

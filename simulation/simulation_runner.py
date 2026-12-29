@@ -58,7 +58,11 @@ class SimulationRunner:
         self.plant_model = plant_model
         self.actuator_model = ActuatorModel(self.config)
         self.controller = controller or PIDController(self.config)
-        self.initial_state = initial_state or LanderState()
+        self.initial_state = (
+            initial_state
+            if initial_state is not None
+            else LanderState(mass=self.config.initial_mass)
+        )
         if not np.isfinite(duration) or duration <= 0:
             raise ValueError("Simulation duration must be finite and positive.")
         initial_values = self.initial_state.as_array()
