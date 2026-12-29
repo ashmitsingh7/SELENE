@@ -22,3 +22,13 @@ def test_default_pid_reaches_surface_and_metrics_are_finite():
     assert np.all(np.isfinite(result.estimator_nis))
     assert np.all(np.isfinite(result.estimator_nees))
     assert result.thrust_command[1] > result.thrust[1]
+
+
+def test_simulation_runner_accepts_open_source_polar_plant():
+    config = LanderConfig()
+    result = SimulationRunner(
+        PIDController(config), config, LanderState(), plant_model="apollo-polar"
+    ).run()
+
+    assert result.landed
+    assert np.all(np.isfinite(result.states))

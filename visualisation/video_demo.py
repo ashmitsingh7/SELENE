@@ -21,6 +21,7 @@ def save_demo_gif(
     controller: str,
     output_path: str | Path,
     frames: int = 72,
+    plant_model: str = "apollo-polar",
 ) -> Path:
     """Render a compact animated flight replay for README and presentations."""
     if frames < 2:
@@ -30,7 +31,10 @@ def save_demo_gif(
     )
     font = ImageFont.load_default()
     images = [
-        _draw_frame(result, config, controller, int(index), font) for index in indices
+        _draw_frame(
+            result, config, controller, plant_model, int(index), font
+        )
+        for index in indices
     ]
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -49,6 +53,7 @@ def _draw_frame(
     result: SimulationResult,
     config: LanderConfig,
     controller: str,
+    plant_model: str,
     index: int,
     font: ImageFont.ImageFont,
 ) -> Image.Image:
@@ -64,7 +69,12 @@ def _draw_frame(
         fill=TEAL,
         font=font,
     )
-    draw.text((804, 18), "RESEARCH SIMULATION", fill=GRAY, font=font)
+    draw.text(
+        (804, 18),
+        f"MODEL / {plant_model.upper()}",
+        fill=GRAY,
+        font=font,
+    )
 
     scene = (24, 82, 472, 506)
     _draw_axes(draw, scene, font, "FLIGHT PATH", "x (m)", "h (m)")

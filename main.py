@@ -25,6 +25,12 @@ def main() -> None:
         choices=["pid", "lqr", "mpc", "safe-mpc", "adaptive-mpc"],
         default="pid",
     )
+    parser.add_argument(
+        "--plant",
+        choices=["selene", "apollo-polar"],
+        default="apollo-polar",
+        help="Select SELENE's local model or the adapted open-source Apollo polar plant.",
+    )
     parser.add_argument("--duration", type=float, default=180.0)
     parser.add_argument(
         "--sensor-noise",
@@ -61,7 +67,9 @@ def main() -> None:
     sensor_noise = 0.0 if args.sensor_noise is None else args.sensor_noise
     config = LanderConfig()
     if args.compare:
-        rows = run_comparison(config, args.duration, sensor_noise, args.seed)
+        rows = run_comparison(
+            config, args.duration, sensor_noise, args.seed, args.plant
+        )
         csv_path = f"{args.plot_dir}/controller_comparison.csv"
         write_comparison_csv(rows, csv_path)
         print(json.dumps(rows, indent=2))
@@ -76,6 +84,7 @@ def main() -> None:
             1.0 if args.sensor_noise is None else sensor_noise,
             args.seed,
             config,
+            args.plant,
         )
         csv_path = f"{args.plot_dir}/robustness.csv"
         write_comparison_csv(evaluation["runs"], csv_path)
@@ -90,6 +99,7 @@ def main() -> None:
             1.0 if args.sensor_noise is None else sensor_noise,
             args.seed,
             config,
+            args.plant,
         )
         csv_path = f"{args.plot_dir}/paired_controller_comparison.csv"
         write_comparison_csv(evaluation["runs"], csv_path)
@@ -112,8 +122,10 @@ def main() -> None:
         args.duration,
         sensor_noise,
         args.seed,
+        plant_model=args.plant,
     ).run()
     print(json.dumps(calculate_metrics(result, config), indent=2))
+    print(f"Plant model: {args.plant}")
     save_plots(result, args.plot_dir)
     print(f"Telemetry plot written to {args.plot_dir}/landing_telemetry.png")
     if args.dashboard:
@@ -124,6 +136,7 @@ def main() -> None:
             args.seed,
             result,
             args.controller,
+            args.plant,
         )
         dashboard_path = save_dashboard(
             result,
@@ -132,11 +145,16 @@ def main() -> None:
             args.dashboard,
             comparison,
             sensor_noise,
+            args.plant,
         )
         print(f"Interactive flight replay written to {dashboard_path}")
     if args.video:
         video_path = save_demo_gif(
-            result, config, controllers[args.controller].name, args.video
+            result,
+            config,
+            controllers[args.controller].name,
+            args.video,
+            plant_model=args.plant,
         )
         print(f"Animated flight demo written to {video_path}")
 

@@ -158,6 +158,8 @@
   const time = flight.time;
   const states = flight.states;
   const estimates = flight.estimates;
+  document.querySelector(".subtitle").textContent =
+    `EKF estimate vs. plant truth · ${flight.plant_model.toUpperCase()}`;
   const n = time.length;
   const last = n - 1;
   const canvas = document.getElementById("scene");

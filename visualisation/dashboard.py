@@ -13,12 +13,14 @@ def save_dashboard(
     output_path: str | Path,
     comparison: list[dict[str, str | float | bool]] | None = None,
     sensor_noise: float = 0.0,
+    plant_model: str = "apollo-polar",
 ) -> Path:
     """Write a browser replay with synchronized state and actuator telemetry."""
     template_path = Path(__file__).with_name("dashboard.html")
     template = template_path.read_text(encoding="utf-8")
     flight = {
         "controller": controller,
+        "plant_model": plant_model,
         "sensor_noise": sensor_noise,
         "target_x": config.target_x,
         "gravity": config.gravity,

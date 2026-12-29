@@ -1,10 +1,12 @@
 from dataclasses import dataclass
 from time import perf_counter
+from typing import Literal
 
 import numpy as np
 
 from controllers.pid_controller import PIDController
 from dynamics.actuator_model import ActuatorModel, ActuatorState
+from dynamics.apollo_lunar_model import ApolloPolarLanderModel
 from dynamics.lander_model import LanderConfig, LanderModel, LanderState
 from navigation.state_estimator import StateEstimator
 
@@ -44,9 +46,16 @@ class SimulationRunner:
         sensor_noise: float = 0.0,
         seed: int = 0,
         disturbance_accel: tuple[float, float] = (0.0, 0.0),
+        plant_model: Literal["selene", "apollo-polar"] = "apollo-polar",
     ):
         self.config = config or LanderConfig()
-        self.model = LanderModel(self.config)
+        if plant_model == "selene":
+            self.model = LanderModel(self.config)
+        elif plant_model == "apollo-polar":
+            self.model = ApolloPolarLanderModel(self.config)
+        else:
+            raise ValueError(f"Unknown plant model: {plant_model}")
+        self.plant_model = plant_model
         self.actuator_model = ActuatorModel(self.config)
         self.controller = controller or PIDController(self.config)
         self.initial_state = initial_state or LanderState()
@@ -58,7 +67,9 @@ class SimulationRunner:
         if self.initial_state.h <= 0 or self.initial_state.mass < self.config.dry_mass:
             raise ValueError("Initial altitude must be positive and mass at least dry mass.")
         self.duration = duration
-        self.estimator = StateEstimator(seed, sensor_noise, self.config)
+        self.estimator = StateEstimator(
+            seed, sensor_noise, self.config, model=self.model
+        )
         if len(disturbance_accel) != 2 or not np.all(np.isfinite(disturbance_accel)):
             raise ValueError("disturbance_accel must contain finite horizontal and vertical values.")
         self.disturbance_accel = tuple(map(float, disturbance_accel))

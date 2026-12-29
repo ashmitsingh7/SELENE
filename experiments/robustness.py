@@ -1,3 +1,5 @@
+from typing import Literal
+
 import numpy as np
 
 from controllers.lqr_controller import LQRController
@@ -24,6 +26,7 @@ def run_robustness(
     sensor_noise: float = 1.0,
     seed: int = 0,
     config: LanderConfig | None = None,
+    plant_model: Literal["selene", "apollo-polar"] = "apollo-polar",
 ) -> dict:
     if controller_name not in CONTROLLERS:
         raise ValueError(f"Unknown controller: {controller_name}")
@@ -53,10 +56,13 @@ def run_robustness(
             sensor_noise,
             seed + run_index,
             disturbance,
+            plant_model,
         ).run()
         records.append(
             {
                 "run": run_index,
+                "controller": controller_name,
+                "plant_model": plant_model,
                 "initial_x_m": initial.x,
                 "initial_altitude_m": initial.h,
                 "initial_vx_mps": initial.vx,
@@ -82,6 +88,7 @@ def run_robustness(
     ]
     summary = {
         "controller": controller_name,
+        "plant_model": plant_model,
         "runs": runs,
         "safe_landing_rate": float(np.mean([record["safe"] for record in records])),
         "landing_rate": float(np.mean([record["landed"] for record in records])),
@@ -119,6 +126,7 @@ def run_paired_robustness(
     sensor_noise: float = 1.0,
     seed: int = 0,
     config: LanderConfig | None = None,
+    plant_model: Literal["selene", "apollo-polar"] = "apollo-polar",
 ) -> dict:
     if runs < 1:
         raise ValueError("runs must be at least 1")
@@ -149,12 +157,14 @@ def run_paired_robustness(
                 sensor_noise,
                 seed + run_index,
                 disturbance,
+                plant_model,
             ).run()
             metrics = calculate_metrics(result, config)
             records.append(
                 {
                     "run": run_index,
                     "controller": name,
+                    "plant_model": plant_model,
                     "initial_x_m": initial.x,
                     "initial_altitude_m": initial.h,
                     "initial_vx_mps": initial.vx,
@@ -263,7 +273,7 @@ def run_paired_robustness(
         }
         for name in CONTROLLERS
     }
-    return {"summary": summary, "runs": records}
+    return {"summary": {"plant_model": plant_model, **summary}, "runs": records}
 
 
 def _wilson_interval(successes: int, trials: int, z_score: float = 1.96) -> list[float]:

@@ -1,5 +1,6 @@
 import csv
 from pathlib import Path
+from typing import Literal
 
 from controllers.lqr_controller import LQRController
 from controllers.mpc_controller import MPCController
@@ -16,6 +17,7 @@ def run_nominal_comparison(
     seed: int,
     existing_result: SimulationResult,
     existing_controller: str,
+    plant_model: Literal["selene", "apollo-polar"] = "apollo-polar",
 ) -> list[dict[str, str | float | bool]]:
     rows = []
     for name, make_controller in (
@@ -34,8 +36,15 @@ def run_nominal_comparison(
                 duration,
                 sensor_noise,
                 seed,
+                plant_model=plant_model,
             ).run()
-        rows.append({"controller": name, **calculate_metrics(result, config)})
+        rows.append(
+            {
+                "controller": name,
+                "plant_model": plant_model,
+                **calculate_metrics(result, config),
+            }
+        )
     return rows
 
 
@@ -44,6 +53,7 @@ def run_comparison(
     duration: float = 180.0,
     sensor_noise: float = 0.0,
     seed: int = 0,
+    plant_model: Literal["selene", "apollo-polar"] = "apollo-polar",
 ) -> list[dict[str, str | float | bool]]:
     config = config or LanderConfig()
     scenarios = {
@@ -67,11 +77,13 @@ def run_comparison(
                 duration,
                 sensor_noise,
                 seed,
+                plant_model=plant_model,
             ).run()
             rows.append(
                 {
                     "scenario": scenario,
                     "controller": name,
+                    "plant_model": plant_model,
                     **calculate_metrics(result, config),
                 }
             )

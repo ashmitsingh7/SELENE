@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "selene-lunar-lander"
 version = "0.1.0"
-description = "Lunar descent GNC research simulation with 2D and experimental 3D dynamics"
+description = "Lunar descent GNC research using open-source polar and experimental 3D dynamics"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.6"]
 

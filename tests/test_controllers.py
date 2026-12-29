@@ -181,5 +181,7 @@ def test_paired_controller_runs_share_initial_conditions():
         "adaptive-mpc",
     }
     assert len({record["initial_x_m"] for record in records}) == 1
+    assert {record["plant_model"] for record in records} == {"apollo-polar"}
     assert "paired_delta_vs_mpc" in evaluation["summary"]
+    assert evaluation["summary"]["plant_model"] == "apollo-polar"
     assert evaluation["summary"]["safe-mpc"]["mean_safety_fallback_count"] >= 0

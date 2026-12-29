@@ -1,8 +1,8 @@
 # SELENE | Lunar Descent GNC
 
 **SELENE** is a control-systems research simulator for lunar powered descent.
-It combines a deterministic planar benchmark, PID/LQR/nonlinear MPC baselines,
-a safety-constrained MPC candidate, an augmented EKF, and an experimental 3D
+It defaults to an MIT-licensed open-source Apollo descent model, with
+PID/LQR/nonlinear MPC baselines, a bias-aware EKF, and an experimental 3D
 rigid-body/contact plant.
 
 > Research software only. The vehicle, sensors, contact model, and controller
@@ -10,7 +10,7 @@ rigid-body/contact plant.
 
 | Capability | Included |
 | --- | --- |
-| Plant | 2D variable-mass lander; experimental 3D quaternion model |
+| Plant | Open-source 2D lunar polar model by default; SELENE Cartesian and experimental 3D models |
 | Controllers | PID, LQR, MPC, safe-MPC, adaptive-MPC |
 | Estimation | EKF with seven estimated sensor biases, NIS/NEES diagnostics |
 | Evaluation | Paired seeded trials, Wilson intervals, failure and solver statistics |
@@ -99,28 +99,50 @@ A 3-run noisy development comparison with seed 42 gives a reproducible
 smoke-test snapshot, not independent held-out evidence; this seed was used
 during fallback tuning:
 
-| Controller | Safe landings | Mean target error (m) | Mean fuel (kg) | Mean runtime (s) |
-| --- | ---: | ---: | ---: | ---: |
-| PID | 2/3 | 4.054 | 49.22 | 0.55 |
-| LQR | 3/3 | 0.895 | 46.79 | 0.53 |
-| MPC | 3/3 | 0.529 | 54.99 | 32.47 |
-| safe-MPC | 3/3 | 0.119 | 57.53 | 7.09 |
-| adaptive-MPC | 3/3 | 0.268 | 57.69 | 17.41 |
+| Controller | Safe | Target error (m) | Vertical impact (m/s) | Fuel (kg) | Runtime (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PID | 2/3 | 3.776 | 1.755 | 49.30 | 3.11 |
+| LQR | 3/3 | 0.814 | 1.621 | 46.85 | 2.99 |
+| MPC | 3/3 | 0.280 | 0.889 | 52.55 | 37.98 |
+| safe-MPC | 3/3 | 0.887 | 0.460 | 59.69 | 15.36 |
+| adaptive-MPC | 3/3 | 0.342 | 0.527 | 56.90 | 22.56 |
 
-In this sample, safe-MPC reduced average target error and runtime relative to
-MPC, at about 2.5 kg additional fuel; it did not beat LQR on fuel or runtime.
-Its optimizer failed to converge on many calls (93.5%), with an average of
-four guided safety fallbacks per run. The 3/3 safe-landing Wilson interval is
-wide (0.438–1.000), so these results do not establish general superiority.
+Here safe-MPC traded 7.14 kg more fuel and 0.61 m more target error than MPC
+for lower vertical impact speed and less runtime; it did not beat LQR on fuel
+or runtime. Its optimizer failed to converge on many calls (94.8%), with an
+average of 10.3 guided safety fallbacks per run. The 3/3 safe-landing Wilson
+interval is wide (0.438–1.000), so these results do not establish general
+superiority.
 
 ## Plant and numerical model
+
+### Open-source Apollo polar plant
+
+The default `--plant apollo-polar` adapts the 2D polar translational equations
+from [eliotthp/lunar-lander](https://github.com/eliotthp/lunar-lander/blob/6abb08b4766b2efde99b57f18fc2b2f10e0505a3/sim/simulation.py),
+an MIT-licensed Apollo Lunar Module powered-descent simulation. SELENE maps
+its Cartesian state into polar coordinates, applies the source model's
+inverse-square lunar gravity, centrifugal and Coriolis terms, then maps the
+accelerations back. SELENE retains its own vehicle parameters, attitude
+dynamics, actuator model, EKF, and controllers; the upstream model itself has
+translational dynamics only. The required upstream license is included at
+`third_party/eliotthp-lunar-lander/LICENSE`. Because upstream currently
+requires Python 3.13 while SELENE supports Python 3.10+, the small plant
+equations are adapted to SELENE's interface instead of installing the upstream
+package; no additional runtime dependency is required.
+
+Use `--plant selene` to select SELENE's original local Cartesian, constant-
+gravity plant. Both plants share the same state and output interfaces; MPC
+controllers retain their SELENE prediction model, making `apollo-polar` a
+useful cross-model evaluation case as well as the CLI default.
 
 The state is `[x, h, vx, vh, theta, omega, mass]`. Positive altitude is up,
 positive horizontal position is right, and positive attitude tilts thrust
 toward positive horizontal acceleration. The body-fixed engine points along
 the lander's positive vertical axis at zero attitude.
 
-The translational and rotational equations are
+The following translational and rotational equations describe the `selene`
+Cartesian plant:
 
 ```text
 xdot = vx                         hdot = vh
@@ -227,13 +249,14 @@ environment still omits terrain/obstacle avoidance, flexible-body
 and slosh effects, and engine failure modes; solver timing has no
 target-hardware guarantee.
 
-### Reproducible development baseline
+### SELENE Cartesian development baseline
 
-On the current baseline, the PID controller was evaluated with 20 held-out
-trials using seed 100 and the nominal sensor profile:
+The original constant-gravity plant remains as a comparison model. The PID
+controller was evaluated on it with 20 seeded trials and the nominal sensor
+profile:
 
 ```bash
-python main.py --controller pid --robustness-runs 20 --seed 100
+python main.py --controller pid --plant selene --robustness-runs 20 --seed 100
 ```
 
 This produced 20/20 surface contacts and 18/20 safe landings; the safe rate's
@@ -270,7 +293,8 @@ for this simulator:
 
 ## Package layout
 
-`dynamics/` planar and experimental spatial plants; `guidance/` reference
+`dynamics/` open-source Apollo adapter, SELENE Cartesian and experimental
+spatial plants; `guidance/` reference
 commands; `controllers/` PID, LQR, and MPC variants; `navigation/` the
 bias-augmented EKF; `simulation/` the deterministic 2D loop;
 `experiments/` metrics and paired/robustness studies; `visualisation/` HTML and

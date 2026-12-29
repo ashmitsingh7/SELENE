@@ -34,6 +34,7 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     assert match is not None
     data = json.loads(match.group(1))
     assert data["controller"] == "pid"
+    assert data["plant_model"] == "apollo-polar"
     assert len(data["time"]) == len(result.time)
     assert len(data["estimates"]) == len(result.estimated_states)
     assert len(data["estimator_time"]) == len(result.estimator_time)
@@ -50,6 +51,7 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     assert "SF Pro Display" in html and "BlinkMacSystemFont" in html
     assert 'id="thrust-chart"' in html and 'id="torque-chart"' in html
     assert "NOMINAL CONTROLLER COMPARISON" in html
+    assert "flight.plant_model.toUpperCase()" in html
     assert "EKF consistency mean" in html
     assert "renderComparison" in html
     assert "#51c7d1" in html and "#e9b66b" in html
