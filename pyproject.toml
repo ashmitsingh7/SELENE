@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "selene-lunar-lander"
+version = "0.1.0"
+description = "Deterministic 2D lunar lander GNC research simulation"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.6"]
+
+[project.scripts]
+selene = "main:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+packages = ["dynamics", "guidance", "navigation", "controllers", "simulation", "experiments"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

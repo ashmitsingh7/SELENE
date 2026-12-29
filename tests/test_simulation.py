@@ -1,0 +1,18 @@
+from controllers.pid_controller import PIDController
+from dynamics.lander_model import LanderConfig, LanderState
+from experiments.metrics import calculate_metrics
+from simulation.simulation_runner import SimulationRunner
+
+
+def test_default_pid_reaches_surface_and_metrics_are_finite():
+    config = LanderConfig()
+    result = SimulationRunner(
+        PIDController(config), config, LanderState(), duration=180.0
+    ).run()
+    metrics = calculate_metrics(result, config)
+    assert result.landed
+    assert metrics["safe"]
+    assert metrics["touchdown_vertical_speed_mps"] < 3.0
+    assert metrics["landing_error_m"] < 10.0
+    assert len(result.thrust_command) == len(result.time)
+    assert result.thrust_command[1] > result.thrust[1]
