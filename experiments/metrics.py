@@ -42,6 +42,24 @@ def calculate_metrics(result: SimulationResult, config: LanderConfig) -> dict[st
         "max_torque_nm": float(np.max(np.abs(result.torque), initial=0.0)),
         "flight_time_s": float(result.time[-1]),
         "computation_time_s": result.computation_time_s,
+        "mean_nis": float(result.estimator_nis.mean()) if result.estimator_nis.size else 0.0,
+        "mean_nees": (
+            float(result.estimator_nees.mean()) if result.estimator_nees.size else 0.0
+        ),
+        "solver_call_count": result.solver_call_count,
+        "solver_failure_count": result.solver_failure_count,
+        "safety_fallback_count": result.safety_fallback_count,
+        "solver_failure_rate": (
+            result.solver_failure_count / result.solver_call_count
+            if result.solver_call_count
+            else 0.0
+        ),
+        "solver_mean_time_s": (
+            result.solver_time_total_s / result.solver_call_count
+            if result.solver_call_count
+            else 0.0
+        ),
+        "solver_max_time_s": result.solver_max_time_s,
     }
     metrics["safe"] = not landing_failure_reasons(metrics)
     return metrics

@@ -1,9 +1,12 @@
 import json
 import re
 
+from PIL import Image
+
 from dynamics.lander_model import LanderConfig
 from simulation.simulation_runner import SimulationRunner
 from visualisation.dashboard import save_dashboard
+from visualisation.video_demo import save_demo_gif
 
 
 def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
@@ -33,6 +36,9 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     assert data["controller"] == "pid"
     assert len(data["time"]) == len(result.time)
     assert len(data["estimates"]) == len(result.estimated_states)
+    assert len(data["estimator_time"]) == len(result.estimator_time)
+    assert len(data["estimator_nis"]) == len(result.estimator_nis)
+    assert len(data["estimator_nees"]) == len(result.estimator_nees)
     assert len(data["thrust_command"]) == len(result.thrust_command)
     assert data["comparison"] == comparison
     assert "plotly.js-dist-min@4.4.0" in html
@@ -44,6 +50,19 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     assert "SF Pro Display" in html and "BlinkMacSystemFont" in html
     assert 'id="thrust-chart"' in html and 'id="torque-chart"' in html
     assert "NOMINAL CONTROLLER COMPARISON" in html
+    assert "EKF consistency mean" in html
     assert "renderComparison" in html
     assert "#51c7d1" in html and "#e9b66b" in html
     assert "#42d6d0" not in html
+
+
+def test_demo_gif_contains_multiple_flight_frames(tmp_path):
+    config = LanderConfig()
+    result = SimulationRunner(config=config, duration=0.1).run()
+    destination = save_demo_gif(
+        result, config, "pid", tmp_path / "pid-demo.gif", frames=4
+    )
+    with Image.open(destination) as animation:
+        assert animation.format == "GIF"
+        assert animation.n_frames == 4
+        assert animation.size == (960, 540)

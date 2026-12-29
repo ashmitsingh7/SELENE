@@ -12,12 +12,14 @@ def save_dashboard(
     controller: str,
     output_path: str | Path,
     comparison: list[dict[str, str | float | bool]] | None = None,
+    sensor_noise: float = 0.0,
 ) -> Path:
     """Write a browser replay with synchronized state and actuator telemetry."""
     template_path = Path(__file__).with_name("dashboard.html")
     template = template_path.read_text(encoding="utf-8")
     flight = {
         "controller": controller,
+        "sensor_noise": sensor_noise,
         "target_x": config.target_x,
         "gravity": config.gravity,
         "max_thrust": config.max_thrust,
@@ -28,6 +30,9 @@ def save_dashboard(
         "thrust_command": result.thrust_command.tolist(),
         "torque": result.torque.tolist(),
         "torque_command": result.torque_command.tolist(),
+        "estimator_time": result.estimator_time.tolist(),
+        "estimator_nis": result.estimator_nis.tolist(),
+        "estimator_nees": result.estimator_nees.tolist(),
         "metrics": calculate_metrics(result, config),
         "comparison": comparison or [],
     }

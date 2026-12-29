@@ -20,6 +20,14 @@ class SimulationResult:
     thrust_command: np.ndarray
     torque_command: np.ndarray
     estimated_states: np.ndarray
+    estimator_time: np.ndarray
+    estimator_nis: np.ndarray
+    estimator_nees: np.ndarray
+    solver_call_count: int
+    solver_failure_count: int
+    safety_fallback_count: int
+    solver_time_total_s: float
+    solver_max_time_s: float
 
     @property
     def final_state(self) -> LanderState:
@@ -68,6 +76,9 @@ class SimulationRunner:
         thrust_commands = [0.0]
         torque_commands = [0.0]
         estimated_states = []
+        estimator_times = []
+        estimator_nis = []
+        estimator_nees = []
         elapsed = 0.0
         next_control = 0.0
         actuator_state = ActuatorState()
@@ -85,6 +96,13 @@ class SimulationRunner:
                     estimated_states[-1] = estimate.as_array()
                 else:
                     estimated_states.append(estimate.as_array())
+                if (
+                    self.estimator.last_nis is not None
+                    and self.estimator.last_nees is not None
+                ):
+                    estimator_times.append(elapsed)
+                    estimator_nis.append(self.estimator.last_nis)
+                    estimator_nees.append(self.estimator.last_nees)
                 thrust_command, torque_command = self.controller.control(
                     estimate, cfg.control_dt, actuator_state
                 )
@@ -123,4 +141,12 @@ class SimulationRunner:
             np.asarray(thrust_commands),
             np.asarray(torque_commands),
             np.asarray(estimated_states),
+            np.asarray(estimator_times),
+            np.asarray(estimator_nis),
+            np.asarray(estimator_nees),
+            int(getattr(self.controller, "solver_call_count", 0)),
+            int(getattr(self.controller, "solver_failure_count", 0)),
+            int(getattr(self.controller, "safety_fallback_count", 0)),
+            float(getattr(self.controller, "solver_time_total_s", 0.0)),
+            float(getattr(self.controller, "solver_max_time_s", 0.0)),
         )

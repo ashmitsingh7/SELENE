@@ -1,4 +1,5 @@
 import warnings
+from time import perf_counter
 
 import numpy as np
 from scipy.optimize import minimize
@@ -6,6 +7,10 @@ from scipy.optimize import minimize
 from dynamics.actuator_model import ActuatorModel, ActuatorState
 from dynamics.lander_model import LanderConfig, LanderModel, LanderState
 from guidance.landing_guidance import LandingGuidance
+
+
+class _SolverTimeLimit(Exception):
+    pass
 
 
 class MPCController:
@@ -16,24 +21,59 @@ class MPCController:
     def __init__(
         self,
         config: LanderConfig,
-        horizon: int = 10,
+        horizon: int | None = None,
         adaptive: bool = False,
-        prediction_dt: float = 0.3,
+        prediction_dt: float | None = None,
         solve_interval: float = 0.5,
+        constrained: bool = False,
+        solver_maxiter: int | None = None,
+        solver_time_budget_s: float | None = None,
     ):
-        if horizon < 2 or prediction_dt <= 0 or solve_interval <= 0:
-            raise ValueError("MPC horizon and time intervals must be positive (horizon >= 2).")
+        horizon = horizon if horizon is not None else (4 if constrained else 10)
+        prediction_dt = (
+            prediction_dt if prediction_dt is not None else (0.75 if constrained else 0.3)
+        )
+        solver_maxiter = (
+            solver_maxiter if solver_maxiter is not None else (8 if constrained else 18)
+        )
+        solver_time_budget_s = (
+            solver_time_budget_s
+            if solver_time_budget_s is not None
+            else (0.15 if constrained else 0.45)
+        )
+        if (
+            horizon < 2
+            or prediction_dt <= 0
+            or solve_interval <= 0
+            or solver_maxiter < 1
+            or not np.isfinite(solver_time_budget_s)
+            or solver_time_budget_s <= 0
+        ):
+            raise ValueError(
+                "MPC horizon must be >= 2, solver iterations and time budget positive."
+            )
         self.config = config
         self.model = LanderModel(config)
         self.actuator_model = ActuatorModel(config)
         self.horizon = horizon
         self.adaptive = adaptive
-        self.name = "adaptive-mpc" if adaptive else "mpc"
+        self.constrained = constrained
+        self.name = (
+            "adaptive-mpc" if adaptive else "safe-mpc" if constrained else "mpc"
+        )
         self.prediction_dt = prediction_dt
         self.solve_interval = solve_interval
+        self.solver_maxiter = solver_maxiter
+        self.solver_time_budget_s = solver_time_budget_s
         self.guidance = LandingGuidance(config)
         self.last_solution = np.zeros((horizon, 2))
         self.last_solver_success: bool | None = None
+        self.last_solver_time_s = 0.0
+        self.solver_call_count = 0
+        self.solver_failure_count = 0
+        self.safety_fallback_count = 0
+        self.solver_time_total_s = 0.0
+        self.solver_max_time_s = 0.0
         self._has_plan = False
         self._held_action: tuple[float, float] | None = None
         self._time_since_solve = 0.0
@@ -41,6 +81,12 @@ class MPCController:
     def reset(self) -> None:
         self.last_solution.fill(0.0)
         self.last_solver_success = None
+        self.last_solver_time_s = 0.0
+        self.solver_call_count = 0
+        self.solver_failure_count = 0
+        self.safety_fallback_count = 0
+        self.solver_time_total_s = 0.0
+        self.solver_max_time_s = 0.0
         self._has_plan = False
         self._held_action = None
         self._time_since_solve = 0.0
@@ -147,6 +193,52 @@ class MPCController:
         )
         return float(cost)
 
+    def _safety_constraints(
+        self,
+        flat_controls: np.ndarray,
+        state: LanderState,
+        horizon: int,
+        actuators: ActuatorState,
+    ) -> np.ndarray:
+        controls = flat_controls.reshape(horizon, 2)
+        predicted = LanderState.from_array(state.as_array())
+        predicted_actuators = actuators
+        constraints = []
+        for control in controls:
+            predicted, predicted_actuators = self._predict(
+                predicted, control, predicted_actuators
+            )
+            altitude = max(predicted.h, 0.0)
+            mass = max(predicted.mass, self.config.dry_mass)
+            vertical_braking = max(
+                0.0,
+                self.config.max_thrust * np.cos(self.config.max_tilt) / mass
+                - self.config.gravity,
+            )
+            lateral_braking = (
+                self.config.max_thrust * np.sin(self.config.max_tilt) / mass
+            )
+            vertical_speed_limit = np.sqrt(2.0 * vertical_braking * altitude)
+            lateral_speed_limit = np.sqrt(2.0 * lateral_braking * altitude)
+            constraints.extend(
+                (
+                    predicted.h,
+                    predicted.vh + vertical_speed_limit,
+                    lateral_speed_limit - predicted.vx,
+                    lateral_speed_limit + predicted.vx,
+                )
+            )
+        return np.asarray(constraints)
+
+    def _safety_fallback(self, state: LanderState) -> tuple[float, float]:
+        command = self.guidance.command(state)
+        desired_theta = command.desired_theta
+        torque = 1800.0 * (desired_theta - state.theta) - 6000.0 * state.omega
+        return (
+            command.thrust,
+            float(np.clip(torque, -self.config.max_torque, self.config.max_torque)),
+        )
+
     def control(
         self,
         state: LanderState,
@@ -162,36 +254,112 @@ class MPCController:
         horizon = self._horizon(max(state.h, 0.0))
         initial = self._initial_guess(state, horizon)
         bounds = [(0.0, 1.0), (-1.0, 1.0)] * horizon
-        result = minimize(
-            self._objective,
-            initial.ravel(),
-            args=(state, horizon, actuators),
-            method="SLSQP",
-            bounds=bounds,
-            options={"maxiter": 18, "ftol": 2e-3, "disp": False},
-        )
+        solve_started = perf_counter()
+        self.solver_call_count += 1
+
+        def check_deadline(_controls: np.ndarray) -> None:
+            if perf_counter() - solve_started > self.solver_time_budget_s:
+                raise _SolverTimeLimit
+
+        try:
+            result = minimize(
+                self._objective,
+                initial.ravel(),
+                args=(state, horizon, actuators),
+                method="SLSQP",
+                bounds=bounds,
+                constraints=(
+                    [
+                        {
+                            "type": "ineq",
+                            "fun": self._safety_constraints,
+                            "args": (state, horizon, actuators),
+                        }
+                    ]
+                    if self.constrained
+                    else ()
+                ),
+                callback=check_deadline,
+                options={
+                    "maxiter": self.solver_maxiter,
+                    "ftol": 2e-3,
+                    "disp": False,
+                },
+            )
+        except _SolverTimeLimit:
+            self.last_solver_success = False
+            self.last_solver_time_s = perf_counter() - solve_started
+            self.solver_time_total_s += self.last_solver_time_s
+            self.solver_max_time_s = max(
+                self.solver_max_time_s, self.last_solver_time_s
+            )
+            self.solver_failure_count += 1
+            warning_text = (
+                f"MPC solver exceeded its {self.solver_time_budget_s:.3f} s budget."
+            )
+            if self.constrained:
+                self._has_plan = False
+                self.safety_fallback_count += 1
+                self._held_action = self._safety_fallback(state)
+                warning_text += " Using its safety fallback."
+            else:
+                self._held_action = (
+                    float(initial[0, 0] * self.config.max_thrust),
+                    float(initial[0, 1] * self.config.max_torque),
+                )
+                self._has_plan = False
+                warning_text += " Using the shifted prior plan or guidance seed."
+            warnings.warn(warning_text, RuntimeWarning, stacklevel=2)
+            return self._held_action
+        self.last_solver_time_s = perf_counter() - solve_started
+        self.solver_time_total_s += self.last_solver_time_s
+        self.solver_max_time_s = max(self.solver_max_time_s, self.last_solver_time_s)
         baseline_cost = self._objective(initial.ravel(), state, horizon, actuators)
         candidate_finite = np.isfinite(result.fun) and np.all(np.isfinite(result.x))
-        improved = bool(candidate_finite and result.fun <= baseline_cost)
-        usable = bool(candidate_finite and (result.success or improved))
-        self.last_solver_success = bool(result.success and candidate_finite)
+        feasible = bool(
+            not self.constrained
+            or (
+                candidate_finite
+                and np.min(
+                    self._safety_constraints(result.x, state, horizon, actuators)
+                )
+                >= -1e-2
+            )
+        )
+        improved = bool(candidate_finite and feasible and result.fun <= baseline_cost)
+        usable = bool(
+            candidate_finite
+            and feasible
+            and (result.success or improved or self.constrained)
+        )
+        self.last_solver_success = bool(result.success and candidate_finite and feasible)
+        if not self.last_solver_success:
+            self.solver_failure_count += 1
         if usable:
             controls = result.x.reshape(horizon, 2)
         else:
             controls = initial
-        if not result.success or not candidate_finite:
-            disposition = (
-                "accepting its improved feasible iterate"
-                if improved
-                else "using its shifted prior plan"
-                if self._has_plan
-                else "using the guidance seed"
-            )
+        if not result.success or not candidate_finite or not feasible:
+            if self.constrained and not usable:
+                disposition = "using its safety fallback"
+            elif self.constrained and usable:
+                disposition = "accepting its feasible constrained iterate"
+            elif improved:
+                disposition = "accepting its improved feasible iterate"
+            elif self._has_plan:
+                disposition = "using its shifted prior plan"
+            else:
+                disposition = "using the guidance seed"
             warnings.warn(
                 f"MPC optimizer did not converge ({result.message}); {disposition}.",
                 RuntimeWarning,
                 stacklevel=2,
             )
+        if self.constrained and not usable:
+            self.safety_fallback_count += 1
+            self._has_plan = False
+            self._held_action = self._safety_fallback(state)
+            return self._held_action
 
         if len(controls) < self.horizon:
             controls = np.vstack(

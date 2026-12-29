@@ -1,25 +1,38 @@
-# SELENE
+# SELENE | Lunar Descent GNC
 
-SELENE is a deterministic, physics-based 2D lunar lander Guidance, Navigation,
-and Control (GNC) simulation. It is an engineering/research starting point,
-not a flight-qualified model or a claim that the example parameters describe a
-real vehicle. No machine learning is used.
+**SELENE** is a control-systems research simulator for lunar powered descent.
+It combines a deterministic planar benchmark, PID/LQR/nonlinear MPC baselines,
+a safety-constrained MPC candidate, an augmented EKF, and an experimental 3D
+rigid-body/contact plant.
 
-## Features
+> Research software only. The vehicle, sensors, contact model, and controller
+> are simplified; results are not flight-qualified or a safety certification.
 
-- Planar translational/rotational dynamics, variable mass, thrust and torque
-  limits and slew rates, lunar gravity, and fixed-step RK4 integration.
-- Cascaded PID baseline, locally linearized LQR, and nonlinear receding-horizon
-  MPC (including an altitude-dependent horizon option).
-- Separate sensor, estimator, controller, actuator, and plant interfaces.
-- Per-channel sensor noise/bias and a control-aware extended Kalman filter.
-- Seeded Monte Carlo evaluation with initial-state variation, sensor noise, and
-  unmodelled acceleration disturbances.
-- Landing metrics, per-run CSV results, and trajectory/velocity/attitude plots.
+| Capability | Included |
+| --- | --- |
+| Plant | 2D variable-mass lander; experimental 3D quaternion model |
+| Controllers | PID, LQR, MPC, safe-MPC, adaptive-MPC |
+| Estimation | EKF with seven estimated sensor biases, NIS/NEES diagnostics |
+| Evaluation | Paired seeded trials, Wilson intervals, failure and solver statistics |
+| Demos | Interactive HTML replays and animated GIFs |
+
+## Flight demos
+
+Each animation is generated from a simulated controller run; use the command
+below to create the interactive HTML replay as well.
+
+<p align="center">
+  <img src="docs/demos/pid-landing.gif" alt="PID lunar landing demo" width="48%">
+  <img src="docs/demos/lqr-landing.gif" alt="LQR lunar landing demo" width="48%">
+</p>
+<p align="center">
+  <img src="docs/demos/mpc-landing.gif" alt="Nonlinear MPC lunar landing demo" width="48%">
+  <img src="docs/demos/safe-mpc-landing.gif" alt="Safety-constrained MPC lunar landing demo" width="48%">
+</p>
 
 ## Quick start
 
-Python 3.10+ is required.
+Requires Python 3.10 or later.
 
 ```bash
 python -m venv .venv
@@ -29,49 +42,76 @@ pytest
 python main.py
 ```
 
-Select controllers with `--controller pid|lqr|mpc|adaptive-mpc`. Example:
+Run a controller and create both an interactive replay and animated GIF:
 
 ```bash
-python main.py --controller adaptive-mpc --sensor-noise 1.0 --seed 42
+python main.py --controller safe-mpc \
+  --plot-dir outputs/demo/safe-mpc \
+  --dashboard outputs/demo/safe-mpc/flight.html \
+  --video docs/demos/safe-mpc-landing.gif
 ```
 
-Metrics are printed as JSON, and `outputs/landing_telemetry.png` is generated.
-The configurable initial condition and vehicle assumptions are in
-`dynamics/lander_model.py`.
+The HTML replay shows the flight scene, live telemetry, estimator consistency,
+actuator response, and a matched nominal comparison against PID, LQR, MPC, and
+safe-MPC. Charts use [Plotly.js 4.4.0](https://github.com/plotly/plotly.js)
+(MIT); the charts need an internet connection, while the animation and
+telemetry work offline. `--video` writes an animated GIF.
 
-Generate a detailed browser replay from any controller run:
+Regenerate all four GIF demos:
 
 ```bash
-python main.py --controller mpc \
-  --plot-dir outputs/demo/mpc \
-  --dashboard outputs/demo/mpc/flight.html
+for controller in pid lqr mpc safe-mpc; do
+  python main.py --controller "$controller" \
+    --plot-dir "outputs/demo/$controller" \
+    --video "docs/demos/$controller-landing.gif"
+done
 ```
 
-Open the HTML file locally. The replay includes a scrub-able 2D lander scene,
-playback/speed controls, live state and landing metrics, and interactive
-trajectory, velocity, attitude, fuel, thrust and torque charts. It uses
-[Plotly.js 4.4.0](https://github.com/plotly/plotly.js), an MIT-licensed
-open-source charting library loaded from jsDelivr; charts need an internet
-connection, while the canvas animation and live telemetry work offline. Dashboard
-generation also runs any remaining nominal PID, LQR, and MPC cases with the same
-settings and adds their touchdown and fuel results in a comparison table.
+## Controller experiments
 
-Run all four controllers over the nominal, lateral-drift, and lower-altitude
-scenarios and write a CSV comparison with `python main.py --compare --duration
-180`. The comparison reuses the same assumptions and seed for every run;
-reported computation time is wall-clock time and varies by machine.
-
-Run seeded noisy/disturbed trials for one controller and report aggregate
-landing statistics with:
+Run one consistent nominal/lateral-drift/low-altitude case per controller:
 
 ```bash
-python main.py --controller mpc --robustness-runs 20 --seed 42
+python main.py --compare --duration 180 --plot-dir outputs/comparison
 ```
 
-Robustness runs default to the nominal per-channel sensor-noise profile; pass
-`--sensor-noise 0` for noiseless measurements or another value to scale it.
-This writes each trial to `outputs/robustness.csv` and prints the safe-landing
-rate and mean performance metrics.
+Run paired noisy trials for all five controllers. Each controller gets the same
+randomized initial state, disturbance, and sensor seed within a trial:
+
+```bash
+python main.py --paired-runs 3 --seed 42 --plot-dir outputs/paired
+```
+
+This writes per-trial rows to `paired_controller_comparison.csv` and prints
+per-controller safe-landing Wilson intervals, paired deltas versus MPC,
+touchdown/fuel metrics, EKF NIS/NEES, solver failures, and run times. MPC
+benchmarks are compute-intensive; start with a small trial count and increase
+it for stronger statistical evidence. For repeated trials of just one
+controller, use `--controller safe-mpc --robustness-runs 20 --seed 42`.
+The constrained controller is an experimental candidate, not a demonstrated
+universal improvement over PID, LQR, or unconstrained MPC; judge it using the
+same paired trials and report tradeoffs in landing quality, fuel, and solver
+fallbacks.
+
+### Example paired result
+
+A 3-run noisy development comparison with seed 42 gives a reproducible
+smoke-test snapshot, not independent held-out evidence; this seed was used
+during fallback tuning:
+
+| Controller | Safe landings | Mean target error (m) | Mean fuel (kg) | Mean runtime (s) |
+| --- | ---: | ---: | ---: | ---: |
+| PID | 2/3 | 4.054 | 49.22 | 0.55 |
+| LQR | 3/3 | 0.895 | 46.79 | 0.53 |
+| MPC | 3/3 | 0.529 | 54.99 | 32.47 |
+| safe-MPC | 3/3 | 0.119 | 57.53 | 7.09 |
+| adaptive-MPC | 3/3 | 0.268 | 57.69 | 17.41 |
+
+In this sample, safe-MPC reduced average target error and runtime relative to
+MPC, at about 2.5 kg additional fuel; it did not beat LQR on fuel or runtime.
+Its optimizer failed to converge on many calls (93.5%), with an average of
+four guided safety fallbacks per run. The 3/3 safe-landing Wilson interval is
+wide (0.438–1.000), so these results do not establish general superiority.
 
 ## Plant and numerical model
 
@@ -100,6 +140,19 @@ by default. These are example assumptions, not measurements of a real engine.
 The simulator records requested commands separately from applied actuator
 outputs; the plots show both.
 
+### Experimental spatial plant
+
+`dynamics/spatial_lander_model.py` adds a 14-state 3D rigid body:
+position/velocity, a scalar-first attitude quaternion, body angular velocity,
+and mass. It integrates body-axis thrust and Euler rotational dynamics with
+RK4. A sloped-plane model checks four landing-gear points, records normal and
+tangential impact speed/tilt, and resolves penetration with a simplified
+frictional impact.
+
+This spatial plant is an experimental dynamics module, not yet connected to the
+planar controllers or paired benchmark. Its touchdown response uses the lowest
+gear contact and does not model compliant legs or rotational contact impulses.
+
 ## Navigation and sensor assumptions
 
 `SensorSuite` creates seven idealized navigation channels, in state order:
@@ -110,14 +163,13 @@ Gaussian white noise. These represent processed measurements, not raw IMU
 samples. The CLI's `--sensor-noise` is a multiplier of this profile: zero is
 noise-free and 1.0 is nominal.
 
-The EKF propagates state through the vehicle model using the previous applied
-thrust and torque, builds a local discrete transition approximation, and
-corrects with the seven measurement channels. Covariance updates use the
-Joseph form to preserve symmetry/positive semidefiniteness numerically. The
-simulated sensor and estimator objects are separate from the controller; the
-controller receives only an estimated `LanderState`. Static sensor-bias
-uncertainty is included in the measurement covariance, but bias states are not
-estimated online.
+The EKF estimates the seven vehicle states plus seven slowly varying sensor
+biases. It propagates state using previous applied thrust and torque, corrects
+with the seven measurement channels, and uses Joseph-form covariance updates.
+NIS and truth-based NEES are recorded as estimator-consistency diagnostics
+(their expected mean is approximately seven degrees of freedom when the
+assumptions are calibrated). The controller receives only the estimated
+`LanderState`; bias and consistency diagnostics are simulator-side outputs.
 
 ## Guidance and control
 
@@ -140,11 +192,18 @@ variation, with additional terminal-state penalties. Command bounds are
 and replans at 2 Hz by default. Adaptive MPC varies the horizon from 6 to 10
 steps with altitude; this schedule is an experimental hypothesis.
 
-The optimizer uses numerical SLSQP gradients. It reports non-convergence and
-accepts only a finite iterate that improves its warm start; otherwise it holds
-the prior plan (or guidance seed before a plan exists). An improved iterate
-may still be non-converged, so the warning is meaningful and the computation
-time should be reported. None of these controllers is flight-qualified.
+The optimizer uses numerical SLSQP gradients, an 18-iteration cap, and a
+0.45-second callback deadline checked between major iterations for baseline
+and adaptive MPC. They accept a finite iterate only when it converges or
+improves the warm start; otherwise they use the shifted prior plan/guidance
+seed. `safe-mpc` uses a shorter 4-step horizon with 0.75-second prediction
+steps, an 8-iteration cap, and a 0.15-second callback deadline. It imposes
+predicted nonnegative-altitude and vertical/lateral braking-envelope
+constraints, accepts finite feasible iterates, and switches to the guided
+fallback if the solve times out or returns no feasible iterate. These guards
+are model-based, not formal safety proofs; actuator-delay uncertainty is only
+partly represented. The callback deadline is not a hard real-time guarantee.
+None of the controllers is flight-qualified.
 
 ## Research workflow
 
@@ -165,7 +224,8 @@ a Wilson 95% interval for the safe-landing fraction and counts each failed
 terminal criterion; this interval describes only the configured scenario
 distribution, not certified safety. Reserve held-out seeds after tuning. The
 environment still omits terrain/obstacle avoidance, flexible-body
-and slosh effects, engine failure modes, and hardware timing deadlines.
+and slosh effects, and engine failure modes; solver timing has no
+target-hardware guarantee.
 
 ### Reproducible development baseline
 
@@ -178,7 +238,7 @@ python main.py --controller pid --robustness-runs 20 --seed 100
 
 This produced 20/20 surface contacts and 18/20 safe landings; the safe rate's
 Wilson 95% interval was 0.699–0.972, the 95th-percentile landing error was
-7.37 m, and both safe-criterion failures were touchdown attitude. These are
+7.63 m, and both safe-criterion failures were touchdown attitude. These are
 small-sample development results from the implemented scenario distribution,
 not an independent validation campaign. Wall-clock timings vary by machine;
 compare controllers on the same host and keep held-out seeds untouched during
@@ -210,7 +270,8 @@ for this simulator:
 
 ## Package layout
 
-`dynamics/` vehicle model and integrator; `guidance/` reference commands;
-`controllers/` PID, LQR, and MPC; `navigation/` state estimation;
-`simulation/` deterministic loop; `experiments/` metrics and plots; `tests/`
-physics and end-to-end checks.
+`dynamics/` planar and experimental spatial plants; `guidance/` reference
+commands; `controllers/` PID, LQR, and MPC variants; `navigation/` the
+bias-augmented EKF; `simulation/` the deterministic 2D loop;
+`experiments/` metrics and paired/robustness studies; `visualisation/` HTML and
+GIF renderers; `tests/` physics and end-to-end checks.

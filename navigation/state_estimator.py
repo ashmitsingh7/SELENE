@@ -5,7 +5,7 @@ from navigation.sensor_models import SensorConfig, SensorSuite
 
 
 class StateEstimator:
-    """Extended Kalman filter driven by simulated sensor channels and known control."""
+    """EKF with slowly varying sensor-bias states and known actuator inputs."""
 
     def __init__(
         self,
@@ -16,11 +16,29 @@ class StateEstimator:
     ):
         self.sensors = SensorSuite(seed, noise_scale, sensors)
         self.model = LanderModel(vehicle)
-        self.x = np.zeros(7)
-        self.h = np.eye(7)
-        self.r = np.diag(np.maximum(self.sensors.measurement_variances, 1e-12))
-        self.p = np.diag(np.maximum(np.diag(self.r), 1e-3))
+        self.x = np.zeros(14)
+        self.h = np.hstack((np.eye(7), np.eye(7)))
+        self.r = np.diag(
+            np.maximum(self.sensors.measurement_noise_variances, 1e-12)
+        )
+        state_variances = np.maximum(np.diag(self.r), 1e-3)
+        bias_variances = np.maximum(self.sensors.bias_prior_variances, 1e-9)
+        self.p = np.diag(np.concatenate((state_variances, bias_variances)))
+        self.process_noise_rate = np.diag(
+            [
+                1e-4,
+                1e-4,
+                5e-3,
+                5e-3,
+                1e-5,
+                1e-3,
+                1e-4,
+                *np.maximum(self.sensors.bias_prior_variances * 1e-4, 1e-12),
+            ]
+        )
         self.initialized = False
+        self.last_nis: float | None = None
+        self.last_nees: float | None = None
 
     def estimate(
         self,
@@ -33,16 +51,16 @@ class StateEstimator:
             raise ValueError("Estimator timestep must be finite and positive.")
         measurement = self.sensors.measure(truth)
         if not self.initialized:
-            self.x = measurement
-            self.p = np.diag(np.maximum(np.diag(self.r), 1e-3))
+            self.x[:7] = measurement
             self.initialized = True
-            return LanderState.from_array(self.x.copy())
+            return LanderState.from_array(self.x[:7].copy())
 
         cfg = self.model.config
-        predicted = self.model.rk4_step(
-            LanderState.from_array(self.x), thrust, torque, dt
+        predicted = self.x.copy()
+        predicted[:7] = self.model.rk4_step(
+            LanderState.from_array(self.x[:7]), thrust, torque, dt
         ).as_array()
-        transition = np.eye(7)
+        transition = np.eye(14)
         transition[0, 2] = transition[1, 3] = transition[4, 5] = dt
         mass = max(self.x[6], cfg.dry_mass)
         if mass > cfg.dry_mass:
@@ -63,16 +81,27 @@ class StateEstimator:
             transition[1, 5] = ah_theta * dt**3 / 6.0
             transition[1, 6] = 0.5 * ah_mass * dt**2
 
-        process_noise_rate = np.diag(
-            [1e-4, 1e-4, 5e-3, 5e-3, 1e-5, 1e-3, 1e-4]
+        covariance = (
+            transition @ self.p @ transition.T + self.process_noise_rate * dt
         )
-        covariance = transition @ self.p @ transition.T + process_noise_rate * dt
         innovation = measurement - self.h @ predicted
         innovation[4] = (innovation[4] + np.pi) % (2 * np.pi) - np.pi
         innovation_covariance = self.h @ covariance @ self.h.T + self.r
         gain = np.linalg.solve(innovation_covariance, self.h @ covariance).T
         self.x = predicted + gain @ innovation
-        residual_map = np.eye(7) - gain @ self.h
-        self.p = residual_map @ covariance @ residual_map.T + gain @ self.r @ gain.T
+        self.last_nis = float(
+            innovation @ np.linalg.solve(innovation_covariance, innovation)
+        )
+        residual_map = np.eye(14) - gain @ self.h
+        self.p = (
+            residual_map @ covariance @ residual_map.T + gain @ self.r @ gain.T
+        )
         self.p = (self.p + self.p.T) / 2
-        return LanderState.from_array(self.x.copy())
+        self.last_nees = self.normalized_estimation_error_squared(truth)
+        return LanderState.from_array(self.x[:7].copy())
+
+    def normalized_estimation_error_squared(self, truth: LanderState) -> float:
+        error = self.x[:7] - truth.as_array()
+        error[4] = (error[4] + np.pi) % (2 * np.pi) - np.pi
+        covariance = self.p[:7, :7]
+        return float(error @ np.linalg.solve(covariance, error))

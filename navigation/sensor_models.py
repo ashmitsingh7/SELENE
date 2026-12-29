@@ -59,8 +59,10 @@ class SensorSuite:
         self.bias_standard_deviations = (
             self.config.standard_deviations * self.config.bias_fraction * noise_scale
         )
+        self.measurement_noise_variances = self.standard_deviations**2
+        self.bias_prior_variances = self.bias_standard_deviations**2
         self.measurement_variances = (
-            self.standard_deviations**2 + self.bias_standard_deviations**2
+            self.measurement_noise_variances + self.bias_prior_variances
         )
         self.bias = self.rng.normal(
             0.0, self.bias_standard_deviations

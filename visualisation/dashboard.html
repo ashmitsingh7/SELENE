@@ -57,7 +57,7 @@
     .comparison { margin-top: 10px; }
     .comparison-note { margin: 0 0 8px; font-size: 12px; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 12px; }
+    table { width: 100%; min-width: 900px; border-collapse: collapse; font-size: 12px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
     th { font-weight: 500; }
     th:first-child, td:first-child { text-align: left; }
@@ -102,10 +102,10 @@
 
   <section class="panel comparison" id="controller-comparison">
     <h2>NOMINAL CONTROLLER COMPARISON</h2>
-    <p class="comparison-note">PID, LQR, and MPC use the same initial state, sensor settings, and seed. The flight controller is highlighted when listed.</p>
+    <p class="comparison-note">PID, LQR, MPC, and safe-MPC use the same initial state, sensor settings, and seed. The flight controller is highlighted when listed.</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Controller</th><th>Outcome</th><th>Range error (m)</th><th>Vertical impact (m/s)</th><th>Horizontal impact (m/s)</th><th>Fuel (kg)</th></tr></thead>
+        <thead><tr><th>Controller</th><th>Outcome</th><th>Range error (m)</th><th>Vertical impact (m/s)</th><th>Horizontal impact (m/s)</th><th>Fuel (kg)</th><th>Solver failures (%)</th><th>Safety fallbacks</th><th>Mean solve (s)</th></tr></thead>
         <tbody id="comparison-body"></tbody>
       </table>
     </div>
@@ -128,6 +128,7 @@
         <div class="metric"><div class="label">PROPELLANT USED</div><span class="value" id="fuel-used">—</span><span class="unit">kg</span><div class="truth" id="fuel-truth"></div></div>
       </div>
       <div class="summary" id="landing-summary"></div>
+      <p class="comparison-note" id="estimator-summary"></p>
     </article>
   </section>
 
@@ -388,6 +389,10 @@
       `Landing error ${format(flight.metrics.landing_error_m)} m · ` +
       `vertical impact ${format(flight.metrics.touchdown_vertical_speed_mps)} m/s · ` +
       `propellant ${format(flight.metrics.fuel_used_kg)} kg`;
+    document.getElementById("estimator-summary").textContent = flight.sensor_noise > 0
+      ? `EKF consistency mean (7 DOF expected): NIS ${format(flight.metrics.mean_nis)} · ` +
+        `NEES ${format(flight.metrics.mean_nees)}`
+      : "EKF consistency statistics are not meaningful for noiseless measurements.";
     renderComparison();
     if (!window.Plotly) {
       document.getElementById("plot-warning").style.display = "block";
@@ -464,7 +469,12 @@
         format(comparison.landing_error_m),
         format(comparison.touchdown_vertical_speed_mps),
         format(comparison.touchdown_horizontal_speed_mps),
-        format(comparison.fuel_used_kg)
+        format(comparison.fuel_used_kg),
+        comparison.solver_call_count
+          ? format(100 * comparison.solver_failure_rate, 1)
+          : "—",
+        comparison.safety_fallback_count ?? "—",
+        comparison.solver_call_count ? format(comparison.solver_mean_time_s, 3) : "—"
       ];
       values.forEach((value, index) => {
         const cell = row.insertCell();

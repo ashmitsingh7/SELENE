@@ -1,3 +1,5 @@
+import numpy as np
+
 from controllers.pid_controller import PIDController
 from dynamics.lander_model import LanderConfig, LanderState
 from experiments.metrics import calculate_metrics
@@ -16,4 +18,7 @@ def test_default_pid_reaches_surface_and_metrics_are_finite():
     assert metrics["landing_error_m"] < 10.0
     assert len(result.thrust_command) == len(result.time)
     assert len(result.estimated_states) == len(result.time)
+    assert len(result.estimator_time) == len(result.estimator_nis) == len(result.estimator_nees)
+    assert np.all(np.isfinite(result.estimator_nis))
+    assert np.all(np.isfinite(result.estimator_nees))
     assert result.thrust_command[1] > result.thrust[1]

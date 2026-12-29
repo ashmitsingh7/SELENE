@@ -22,6 +22,7 @@ def run_nominal_comparison(
         ("pid", PIDController),
         ("lqr", LQRController),
         ("mpc", MPCController),
+        ("safe-mpc", lambda config: MPCController(config, constrained=True)),
     ):
         if name == existing_controller:
             result = existing_result
@@ -56,6 +57,7 @@ def run_comparison(
             ("pid", PIDController),
             ("lqr", LQRController),
             ("mpc", MPCController),
+            ("safe-mpc", lambda cfg: MPCController(cfg, constrained=True)),
             ("adaptive-mpc", lambda cfg: MPCController(cfg, adaptive=True)),
         ):
             result = SimulationRunner(
