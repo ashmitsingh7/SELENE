@@ -28,5 +28,6 @@ def test_dashboard_embeds_full_run_and_plotly_replay(tmp_path):
     assert "estimates.map" in html
     assert "--bg: #000" in html
     assert "--text: #fff" in html
+    assert "SF Pro Display" in html and "BlinkMacSystemFont" in html
     assert 'id="thrust-chart"' in html and 'id="torque-chart"' in html
     assert "#42d6d0" not in html
